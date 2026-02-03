@@ -1,0 +1,3782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SROBY - Bookmarks</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #0a0e17;
+            --bg-secondary: #111827;
+            --bg-hover: #1f2937;
+            --text: #f3f4f6;
+            --text-dim: #9ca3af;
+            --accent: #3b82f6;
+            --accent-hover: #60a5fa;
+            --border: #374151;
+            --success: #10b981;
+            --error: #ef4444;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-shrink: 0;
+        }
+
+        .logo {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--accent);
+            white-space: nowrap;
+        }
+
+        /* ========== PROFESSIONAL STATUS INDICATOR ========== */
+        .status-indicator {
+            position: fixed;
+            top: 16px;
+            right: 20px;
+            z-index: 10000;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(17, 24, 39, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .status-indicator:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .status-dot::before {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        /* Status: Ready */
+        .status-indicator.status-ready .status-dot {
+            background: #10b981;
+            box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+        }
+
+        .status-indicator.status-ready .status-dot::before {
+            background: radial-gradient(circle, rgba(16, 185, 129, 0.4), transparent);
+            animation: pulse-ring 2s infinite;
+        }
+
+        /* Status: Syncing */
+        .status-indicator.status-syncing .status-dot {
+            background: #3b82f6;
+            box-shadow: 0 0 8px rgba(59, 130, 246, 0.6);
+            animation: pulse-dot 1.5s infinite;
+        }
+
+        /* Status: Saving */
+        .status-indicator.status-saving .status-dot {
+            background: #8b5cf6;
+            box-shadow: 0 0 8px rgba(139, 92, 246, 0.6);
+            animation: pulse-dot 1s infinite;
+        }
+
+        /* Status: Error */
+        .status-indicator.status-error .status-dot {
+            background: #ef4444;
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+            animation: pulse-dot-fast 0.8s infinite;
+        }
+
+        /* Status: Warning/Slow */
+        .status-indicator.status-warning .status-dot {
+            background: #f59e0b;
+            box-shadow: 0 0 8px rgba(245, 158, 11, 0.6);
+        }
+
+        /* Status: Offline */
+        .status-indicator.status-offline .status-dot {
+            background: #6b7280;
+            box-shadow: none;
+        }
+
+        .status-text {
+            color: var(--text);
+            font-size: 12px;
+            letter-spacing: 0.3px;
+        }
+
+        .status-subtext {
+            color: var(--text-dim);
+            font-size: 11px;
+            margin-left: 4px;
+        }
+
+        /* Performance Badge */
+        .status-badge {
+            margin-left: 8px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .status-badge.badge-fast {
+            background: rgba(16, 185, 129, 0.15);
+            color: #10b981;
+        }
+
+        .status-badge.badge-slow {
+            background: rgba(245, 158, 11, 0.15);
+            color: #f59e0b;
+        }
+
+        .status-badge.badge-users {
+            background: rgba(59, 130, 246, 0.15);
+            color: #3b82f6;
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: scale(2);
+            }
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.6;
+                transform: scale(1.1);
+            }
+        }
+
+        @keyframes pulse-dot-fast {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.4;
+            }
+        }
+
+        .search-box {
+            flex: 1;
+            max-width: 600px;
+        }
+
+        .search-input {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .search-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: var(--accent-hover);
+        }
+
+        .btn-secondary {
+            background: var(--bg-hover);
+        }
+
+        .btn-secondary:hover {
+            background: #374151;
+        }
+
+        .main {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .category {
+            margin-bottom: 32px;
+        }
+
+        .category-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .category-name {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .category-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .category-open-all-btn {
+            background: var(--accent);
+            border: 1px solid var(--accent);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .category-open-all-btn:hover {
+            background: var(--accent-hover);
+            border-color: var(--accent-hover);
+        }
+
+        .category-edit-btn {
+            background: rgba(52, 152, 219, 0.1);
+            border: 1px solid rgba(52, 152, 219, 0.3);
+            color: #3498db;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        .category-edit-btn:hover {
+            background: rgba(52, 152, 219, 0.2);
+            border-color: #3498db;
+            transform: translateY(-1px);
+        }
+
+        .category-delete-btn {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .category-delete-btn:hover {
+            background: var(--error);
+            color: white;
+            border-color: var(--error);
+        }
+
+        .bookmark-count {
+            color: var(--text-dim);
+            font-size: 14px;
+            margin-left: 8px;
+        }
+
+        .bookmarks-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 12px;
+        }
+
+        .bookmark {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 12px;
+            cursor: grab;
+            transition: all 0.15s ease-out; /* Faster, smoother transitions */
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .bookmark:active {
+            cursor: grabbing;
+            opacity: 0.8;
+            transform: scale(0.98); /* Subtle scale on grab */
+        }
+
+        .bookmark.dragging {
+            opacity: 0.4;
+            cursor: grabbing;
+            transform: rotate(2deg); /* Slight tilt when dragging */
+        }
+
+        .bookmark.drag-over {
+            border-color: var(--accent);
+            border-width: 2px;
+            border-style: dashed;
+            background: rgba(59, 130, 246, 0.05);
+            transform: scale(1.02); /* Subtle grow when target */
+        }
+
+        .bookmark:hover {
+            background: var(--bg-hover);
+            border-color: var(--accent);
+            transform: translateY(-2px);
+        }
+
+        .bookmark:hover .bookmark-actions {
+            opacity: 1;
+        }
+
+        .bookmark-content {
+            flex: 1;
+        }
+
+        .bookmark-actions {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            display: flex;
+            gap: 4px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .bookmark-action-btn {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+
+        .bookmark-action-btn:hover {
+            background: var(--accent);
+            color: white;
+            border-color: var(--accent);
+        }
+
+        .bookmark-action-btn.delete:hover {
+            background: var(--error);
+            border-color: var(--error);
+        }
+
+        .bookmark-favicon {
+            width: 16px;
+            height: 16px;
+            margin-right: 8px;
+            border-radius: 2px;
+            flex-shrink: 0;
+            vertical-align: middle;
+            display: inline-block;
+        }
+
+        .bookmark-title {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text);
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: inline;
+        }
+
+        .bookmark-url {
+            font-size: 12px;
+            color: var(--text-dim);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .bookmark-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 8px;
+        }
+
+        .tag {
+            background: rgba(59, 130, 246, 0.1);
+            color: var(--accent);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+        }
+
+        .status {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            padding: 12px 16px;
+            border-radius: 6px;
+            font-size: 13px;
+            display: none;
+            transition: all 0.2s ease-out;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .status.show {
+            display: block;
+            animation: slideInFast 0.2s ease-out;
+        }
+
+        @keyframes slideInFast {
+            from {
+                transform: translateY(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 24px;
+            width: 90%;
+            max-width: 500px;
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 14px;
+            margin-bottom: 6px;
+            color: var(--text-dim);
+        }
+
+        .form-input {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .form-input:focus {
+            border-color: var(--accent);
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-dim);
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-dim);
+        }
+
+        .sync-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--success);
+            margin-left: auto;
+        }
+
+        .sync-indicator.syncing {
+            background: var(--accent);
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4b5563;
+        }
+    </style>
+</head>
+<body>
+    <!-- Professional Status Indicator -->
+    <div class="status-indicator status-ready" id="statusIndicator">
+        <div class="status-dot"></div>
+        <div class="status-text">
+            <span id="statusLabel">Ready</span>
+            <span class="status-subtext" id="statusSubtext"></span>
+        </div>
+        <div class="status-badge badge-fast" id="statusBadge" style="display: none;">Fast</div>
+    </div>
+
+    <div class="header">
+        <div class="logo">SROBY</div>
+        <div class="search-box">
+            <input 
+                type="text" 
+                class="search-input" 
+                id="searchInput" 
+                placeholder="Search bookmarks... (name, URL, tags)"
+                autocomplete="off">
+        </div>
+        <div class="actions">
+            <button class="btn" id="addBookmarkBtn">+ Add</button>
+            <button class="btn btn-secondary" id="addCategoryBtn">+ Category</button>
+        </div>
+    </div>
+
+    <div class="main" id="mainContent">
+        <div class="loading">Loading bookmarks...</div>
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <!-- Add Bookmark Modal -->
+    <div class="modal" id="addBookmarkModal">
+        <div class="modal-content">
+            <div class="modal-title" id="bookmarkModalTitle">Add Bookmark</div>
+            <div class="form-group">
+                <label class="form-label">Category</label>
+                <select class="form-input" id="bookmarkCategory">
+                    <!-- Populated dynamically -->
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Title</label>
+                <input type="text" class="form-input" id="bookmarkTitle" placeholder="e.g., Grafana Dashboard">
+            </div>
+            <div class="form-group">
+                <label class="form-label">URL</label>
+                <input type="text" class="form-input" id="bookmarkUrl" placeholder="youtube.com, grafana.example.com, https://...">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Info</label>
+                <input type="text" class="form-input" id="bookmarkInfo" placeholder="Additional info (optional)">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Tags (comma-separated)</label>
+                <input type="text" class="form-input" id="bookmarkTags" placeholder="monitoring, alerts">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" id="cancelBookmarkBtn">Cancel</button>
+                <button class="btn" id="saveBookmarkBtn">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Category Modal -->
+    <div class="modal" id="addCategoryModal">
+        <div class="modal-content">
+            <div class="modal-title">Add Category</div>
+            <div class="form-group">
+                <label class="form-label">Category Name</label>
+                <input type="text" class="form-input" id="categoryName" placeholder="e.g., Database Tools">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" id="cancelCategoryBtn">Cancel</button>
+                <button class="btn" id="saveCategoryBtn">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Category Modal -->
+    <div class="modal" id="editCategoryModal">
+        <div class="modal-content">
+            <div class="modal-title">Edit Category</div>
+            <div class="form-group">
+                <label class="form-label">Category Name</label>
+                <input type="text" class="form-input" id="editCategoryName" placeholder="e.g., Database Tools">
+                <input type="hidden" id="editCategoryId">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" id="cancelEditCategoryBtn">Cancel</button>
+                <button class="btn" id="saveEditCategoryBtn">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div class="modal" id="confirmModal">
+        <div class="modal-content" style="max-width: 400px;">
+            <div class="modal-title" id="confirmTitle">Confirm</div>
+            <p id="confirmMessage" style="margin: 20px 0; color: #ccc;"></p>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" id="confirmCancelBtn">Cancel</button>
+                <button class="btn" id="confirmOkBtn" style="background: #e74c3c;">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== STATE ==========
+        let bookmarksData = { categories: [], lastModified: 0 };
+        let localLastModified = 0;
+        let searchTerm = '';
+        let syncInterval = null;
+        let editingBookmark = null; // { categoryId, bookmarkId }
+        let syncPaused = false;
+        let confirmCallback = null; // For custom confirmation modal
+        let lastSyncCheck = 0;
+        let syncCheckInterval = 60000; // 60s idle polling (ultra-relaxed)
+        let aggressiveSyncInterval = 10000; // 10s aggressive sync after changes (ultra-relaxed)
+        let aggressiveSyncTimeout = null;
+        let aggressiveSyncCount = 0;
+        let changeNotificationInterval = null; // Backend notification polling
+        let lastKnownChangeTime = 0; // Last backend change timestamp
+        let categoryIndex = null; // Lightweight index of categories
+        let loadedCategories = new Set(); // Track which categories are loaded
+        let searchIndex = null; // Pre-built search index for instant results
+        let searchCache = new Map(); // Cache search results
+        let myUserId = null; // User email (loaded from backend) - CRITICAL for self-filter
+        let lastUserAction = Date.now(); // Track user activity
+        let conflictDetected = false; // Conflict flag
+        let activeUsers = new Set(); // Track active users for status display
+        let activeUserTimeout = null; // Timeout for clearing active users
+
+        // ========== PROFESSIONAL STATUS INDICATOR ==========
+        const StatusIndicator = {
+            element: null,
+            dot: null,
+            label: null,
+            subtext: null,
+            badge: null,
+            currentStatus: 'ready',
+            performanceMetrics: {
+                lastSyncTime: 0,
+                avgSyncTime: 0,
+                syncCount: 0,
+                slowSyncs: 0
+            },
+
+            init: function() {
+                this.element = document.getElementById('statusIndicator');
+                this.dot = this.element.querySelector('.status-dot');
+                this.label = document.getElementById('statusLabel');
+                this.subtext = document.getElementById('statusSubtext');
+                this.badge = document.getElementById('statusBadge');
+                
+                // Start with syncing status (more accurate for initial load)
+                this.setStatus('syncing', 'Initializing...');
+                this.startPerformanceMonitoring();
+            },
+
+            setStatus: function(status, message, badge) {
+                this.currentStatus = status;
+                
+                // Remove all status classes
+                this.element.classList.remove('status-ready', 'status-syncing', 'status-saving', 'status-error', 'status-warning', 'status-offline');
+                
+                // Add new status class
+                this.element.classList.add('status-' + status);
+                
+                // Update text
+                const statusLabels = {
+                    'ready': 'Ready',
+                    'syncing': 'Syncing',
+                    'saving': 'Saving',
+                    'error': 'Error',
+                    'warning': 'Warning',
+                    'offline': 'Offline'
+                };
+                
+                this.label.textContent = statusLabels[status] || status;
+                this.subtext.textContent = message ? ' • ' + message : '';
+                
+                // Update badge
+                if (badge) {
+                    this.badge.textContent = badge.text;
+                    this.badge.className = 'status-badge badge-' + badge.type;
+                    this.badge.style.display = 'block';
+                } else if (status === 'ready') {
+                    // Show performance badge when ready
+                    this.updatePerformanceBadge();
+                } else {
+                    this.badge.style.display = 'none';
+                }
+            },
+
+            updatePerformanceBadge: function() {
+                const metrics = this.performanceMetrics;
+                
+                if (metrics.syncCount === 0) {
+                    this.badge.style.display = 'none';
+                    return;
+                }
+                
+                const avgTime = metrics.avgSyncTime;
+                
+                if (avgTime < 500) {
+                    this.badge.textContent = 'Fast';
+                    this.badge.className = 'status-badge badge-fast';
+                    this.badge.style.display = 'block';
+                } else if (avgTime > 2000) {
+                    this.badge.textContent = 'Slow';
+                    this.badge.className = 'status-badge badge-slow';
+                    this.badge.style.display = 'block';
+                } else {
+                    this.badge.style.display = 'none';
+                }
+            },
+
+            recordSyncTime: function(duration) {
+                const metrics = this.performanceMetrics;
+                metrics.syncCount++;
+                metrics.avgSyncTime = ((metrics.avgSyncTime * (metrics.syncCount - 1)) + duration) / metrics.syncCount;
+                
+                if (duration > 3000) {
+                    metrics.slowSyncs++;
+                }
+                
+                this.updatePerformanceBadge();
+            },
+
+            showActiveUsers: function(count) {
+                if (count > 1) {
+                    this.badge.textContent = count + ' users';
+                    this.badge.className = 'status-badge badge-users';
+                    this.badge.style.display = 'block';
+                }
+            },
+
+            startPerformanceMonitoring: function() {
+                // Monitor performance every 10 seconds
+                setInterval(() => {
+                    if (this.currentStatus === 'ready' && this.performanceMetrics.syncCount > 0) {
+                        const slowPercentage = (this.performanceMetrics.slowSyncs / this.performanceMetrics.syncCount) * 100;
+                        
+                        if (slowPercentage > 30) {
+                            this.setStatus('warning', 'Performance degraded');
+                        }
+                    }
+                }, 10000);
+            }
+        };
+
+        // ========== VIRTUAL ACTOR MODEL (ORLEANS-LIKE CLUSTERING) ==========
+        const VirtualActor = {
+            instanceId: null,
+            partitionId: null,
+            totalPartitions: 4,
+            localState: new Map(),
+            stateVersion: 0,
+            isActive: false,
+            lastActivity: 0,
+            activityTimeout: 1800000, // 30min inactivity → deactivate (ultra-relaxed)
+            healthCheckInterval: null,
+            
+            init: function() {
+                this.instanceId = this.generateInstanceId();
+                this.partitionId = this.getPartitionForUser();
+                this.isActive = true;
+                this.lastActivity = Date.now();
+                
+                this.loadLocalState();
+                this.startHealthCheck();
+                
+                EventBus.publish('actor.activated', {
+                    instanceId: this.instanceId,
+                    partitionId: this.partitionId
+                });
+            },
+            
+            generateInstanceId: function() {
+                const stored = localStorage.getItem('sroby_instance_id');
+                if (stored) return stored;
+                
+                const id = 'actor_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+                localStorage.setItem('sroby_instance_id', id);
+                return id;
+            },
+            
+            getPartitionForUser: function() {
+                const userId = this.getUserIdentifier();
+                return this.hashToPartition(userId);
+            },
+            
+            getUserIdentifier: function() {
+                let userId = localStorage.getItem('sroby_user_id');
+                if (!userId) {
+                    userId = 'user_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+                    localStorage.setItem('sroby_user_id', userId);
+                }
+                return userId;
+            },
+            
+            hashToPartition: function(str) {
+                let hash = 0;
+                for (let i = 0; i < str.length; i++) {
+                    hash = ((hash << 5) - hash) + str.charCodeAt(i);
+                    hash = hash & hash;
+                }
+                return Math.abs(hash) % this.totalPartitions;
+            },
+            
+            loadLocalState: function() {
+                try {
+                    const key = `sroby_state_p${this.partitionId}`;
+                    const stored = localStorage.getItem(key);
+                    if (stored) {
+                        const state = JSON.parse(stored);
+                        this.localState = new Map(Object.entries(state.data || {}));
+                        this.stateVersion = state.version || 0;
+                    }
+                } catch(e) {
+                    console.warn('State load failed:', e);
+                }
+            },
+            
+            saveLocalState: function() {
+                try {
+                    const key = `sroby_state_p${this.partitionId}`;
+                    const state = {
+                        data: Object.fromEntries(this.localState),
+                        version: ++this.stateVersion,
+                        timestamp: Date.now()
+                    };
+                    localStorage.setItem(key, JSON.stringify(state));
+                } catch(e) {
+                    console.warn('State save failed:', e);
+                }
+            },
+            
+            setState: function(key, value) {
+                this.localState.set(key, value);
+                this.saveLocalState();
+                this.recordActivity();
+            },
+            
+            getState: function(key, defaultValue = null) {
+                this.recordActivity();
+                return this.localState.get(key) || defaultValue;
+            },
+            
+            deleteState: function(key) {
+                this.localState.delete(key);
+                this.saveLocalState();
+                this.recordActivity();
+            },
+            
+            recordActivity: function() {
+                this.lastActivity = Date.now();
+                if (!this.isActive) {
+                    this.activate();
+                }
+            },
+            
+            activate: function() {
+                this.isActive = true;
+                EventBus.publish('actor.activated', {
+                    instanceId: this.instanceId,
+                    partitionId: this.partitionId
+                });
+            },
+            
+            deactivate: function() {
+                this.isActive = false;
+                this.saveLocalState();
+                EventBus.publish('actor.deactivated', {
+                    instanceId: this.instanceId,
+                    partitionId: this.partitionId
+                });
+            },
+            
+            startHealthCheck: function() {
+                this.healthCheckInterval = setInterval(() => {
+                    const idle = Date.now() - this.lastActivity;
+                    
+                    if (idle > this.activityTimeout && this.isActive) {
+                        this.deactivate();
+                    }
+                }, 120000); // Check every 120s (ultra-relaxed)
+            },
+            
+            getStats: function() {
+                return {
+                    instanceId: this.instanceId,
+                    partitionId: this.partitionId,
+                    isActive: this.isActive,
+                    stateSize: this.localState.size,
+                    stateVersion: this.stateVersion,
+                    idleTime: Date.now() - this.lastActivity
+                };
+            }
+        };
+
+        // ========== PARTITION ROUTER (STICKY SESSIONS) ==========
+        const PartitionRouter = {
+            partitions: new Map(),
+            
+            init: function() {
+                for (let i = 0; i < VirtualActor.totalPartitions; i++) {
+                    this.partitions.set(i, {
+                        id: i,
+                        load: 0,
+                        lastSync: 0,
+                        healthy: true
+                    });
+                }
+            },
+            
+            getPartitionForOperation: function(operation) {
+                return VirtualActor.partitionId;
+            },
+            
+            recordOperation: function(partitionId, success) {
+                const partition = this.partitions.get(partitionId);
+                if (partition) {
+                    partition.load++;
+                    partition.healthy = success;
+                    partition.lastSync = Date.now();
+                }
+            },
+            
+            getStats: function() {
+                return Array.from(this.partitions.values());
+            }
+        };
+
+        // ========== EVENT BUS (KAFKA-LIKE MESSAGE BROKER) ==========
+        const EventBus = {
+            topics: new Map(),
+            eventQueue: [],
+            deadLetterQueue: [],
+            maxQueueSize: 100,
+            maxRetries: 3,
+            retryDelay: 1000,
+            broadcastChannel: null,
+            persistenceKey: 'sroby_events',
+            
+            init: function() {
+                try {
+                    this.broadcastChannel = new BroadcastChannel('sroby_sync');
+                    this.broadcastChannel.onmessage = (e) => this.handleRemoteEvent(e.data);
+                } catch(e) {
+                    console.warn('BroadcastChannel not supported');
+                }
+                this.loadPersistedEvents();
+                this.processEventQueue();
+            },
+            
+            subscribe: function(topic, handler, options = {}) {
+                if (!this.topics.has(topic)) {
+                    this.topics.set(topic, []);
+                }
+                
+                const subscription = {
+                    id: Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                    handler,
+                    priority: options.priority || 1,
+                    filter: options.filter || null
+                };
+                
+                this.topics.get(topic).push(subscription);
+                this.topics.get(topic).sort((a, b) => b.priority - a.priority);
+                
+                return () => this.unsubscribe(topic, subscription.id);
+            },
+            
+            unsubscribe: function(topic, subscriptionId) {
+                if (!this.topics.has(topic)) return;
+                const handlers = this.topics.get(topic);
+                const index = handlers.findIndex(h => h.id === subscriptionId);
+                if (index > -1) handlers.splice(index, 1);
+            },
+            
+            publish: function(topic, event, options = {}) {
+                const eventObj = {
+                    id: Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                    topic,
+                    data: event,
+                    timestamp: Date.now(),
+                    retries: 0,
+                    persistent: options.persistent !== false,
+                    broadcast: options.broadcast !== false
+                };
+                
+                this.eventQueue.push(eventObj);
+                
+                if (eventObj.persistent) {
+                    this.persistEvents();
+                }
+                
+                if (eventObj.broadcast && this.broadcastChannel) {
+                    try {
+                        this.broadcastChannel.postMessage({ topic, event, timestamp: eventObj.timestamp });
+                    } catch(e) {
+                        console.warn('Broadcast failed:', e);
+                    }
+                }
+                
+                this.processEventQueue();
+                return eventObj.id;
+            },
+            
+            processEventQueue: function() {
+                if (this.eventQueue.length === 0) return;
+                
+                const event = this.eventQueue.shift();
+                
+                if (!this.topics.has(event.topic)) {
+                    if (event.persistent) {
+                        this.eventQueue.push(event);
+                        this.persistEvents();
+                    }
+                    setTimeout(() => this.processEventQueue(), 1000);
+                    return;
+                }
+                
+                const handlers = this.topics.get(event.topic);
+                const promises = [];
+                
+                handlers.forEach(sub => {
+                    if (sub.filter && !sub.filter(event.data)) return;
+                    
+                    try {
+                        const result = sub.handler(event.data, event);
+                        if (result instanceof Promise) {
+                            promises.push(result);
+                        }
+                    } catch(error) {
+                        console.error(`Event handler error [${event.topic}]:`, error);
+                        this.handleEventFailure(event, error);
+                    }
+                });
+                
+                Promise.allSettled(promises).then(results => {
+                    const failed = results.filter(r => r.status === 'rejected');
+                    if (failed.length > 0) {
+                        this.handleEventFailure(event, failed[0].reason);
+                    }
+                });
+                
+                if (this.eventQueue.length > 0) {
+                    setTimeout(() => this.processEventQueue(), 100);
+                }
+            },
+            
+            handleEventFailure: function(event, error) {
+                event.retries++;
+                event.lastError = error.message || String(error);
+                
+                if (event.retries < this.maxRetries) {
+                    setTimeout(() => {
+                        this.eventQueue.push(event);
+                        this.processEventQueue();
+                    }, this.retryDelay * Math.pow(2, event.retries - 1));
+                } else {
+                    this.deadLetterQueue.push({
+                        ...event,
+                        failedAt: Date.now(),
+                        error: event.lastError
+                    });
+                    
+                    if (this.deadLetterQueue.length > 50) {
+                        this.deadLetterQueue.shift();
+                    }
+                }
+            },
+            
+            handleRemoteEvent: function(remoteEvent) {
+                if (remoteEvent.timestamp && Math.abs(Date.now() - remoteEvent.timestamp) > 5000) {
+                    return;
+                }
+                
+                this.publish(remoteEvent.topic, remoteEvent.event, { 
+                    broadcast: false,
+                    persistent: false
+                });
+            },
+            
+            persistEvents: function() {
+                try {
+                    const persistable = this.eventQueue
+                        .filter(e => e.persistent)
+                        .slice(-20);
+                    localStorage.setItem(this.persistenceKey, JSON.stringify(persistable));
+                } catch(e) {
+                    console.warn('Event persistence failed:', e);
+                }
+            },
+            
+            loadPersistedEvents: function() {
+                try {
+                    const stored = localStorage.getItem(this.persistenceKey);
+                    if (stored) {
+                        const events = JSON.parse(stored);
+                        events.forEach(e => {
+                            if (Date.now() - e.timestamp < 1800000) {
+                                this.eventQueue.push(e);
+                            }
+                        });
+                        localStorage.removeItem(this.persistenceKey);
+                    }
+                } catch(e) {
+                    console.warn('Event restore failed:', e);
+                }
+            },
+            
+            getStats: function() {
+                return {
+                    queueSize: this.eventQueue.length,
+                    deadLetters: this.deadLetterQueue.length,
+                    topics: Array.from(this.topics.keys()),
+                    subscriptions: Array.from(this.topics.values()).reduce((sum, subs) => sum + subs.length, 0)
+                };
+            },
+            
+            replayDeadLetters: function() {
+                const toReplay = [...this.deadLetterQueue];
+                this.deadLetterQueue = [];
+                toReplay.forEach(event => {
+                    event.retries = 0;
+                    this.eventQueue.push(event);
+                });
+                this.processEventQueue();
+            },
+            
+            notifyChange: function() {
+                // Cross-machine notification: Backend updateChangeNotification() is called server-side
+                // This triggers immediate detection by other users (within 2s polling cycle)
+                // No client-side action needed - backend handles the notification flag
+                console.log('🔔 Change notification sent - other users will sync within 2 seconds');
+            }
+        };
+
+        // ========== REQUEST BALANCER (SMART THROTTLING) ==========
+        const RequestBalancer = {
+            queue: [],
+            inFlight: 0,
+            maxConcurrent: 5, // Increased from 3 for faster parallel processing
+            maxQueueSize: 20,
+            requestDelay: 5, // Minimal 5ms for browser stability
+            lastRequestTime: 0,
+            circuitBreakerOpen: false,
+            failureCount: 0,
+            maxFailures: 25, // Increased tolerance before circuit break
+            circuitResetTime: 5000, // Faster recovery (was 10s)
+            pendingRequests: new Map(),
+            
+            enqueue: function(requestFn, priority = 1) {
+                return new Promise((resolve, reject) => {
+                    const requestId = Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+                    const dedupKey = this.getRequestKey(requestFn);
+                    
+                    if (this.pendingRequests.has(dedupKey)) {
+                        return this.pendingRequests.get(dedupKey);
+                    }
+                    
+                    if (this.circuitBreakerOpen) {
+                        reject(new Error('Circuit breaker open - backend unavailable'));
+                        return;
+                    }
+                    
+                    if (this.queue.length >= this.maxQueueSize) {
+                        const lowest = this.queue.reduce((min, item, idx) => 
+                            item.priority < this.queue[min].priority ? idx : min, 0);
+                        if (priority > this.queue[lowest].priority) {
+                            this.queue.splice(lowest, 1)[0].reject(new Error('Queue full - request dropped'));
+                        } else {
+                            reject(new Error('Queue full'));
+                            return;
+                        }
+                    }
+                    
+                    const request = { requestFn, resolve, reject, priority, requestId, dedupKey };
+                    this.queue.push(request);
+                    this.queue.sort((a, b) => b.priority - a.priority);
+                    this.pendingRequests.set(dedupKey, { resolve, reject });
+                    
+                    this.processQueue();
+                });
+            },
+            
+            getRequestKey: function(requestFn) {
+                return requestFn.toString().substring(0, 100);
+            },
+            
+            processQueue: function() {
+                if (this.queue.length === 0 || this.inFlight >= this.maxConcurrent) {
+                    return;
+                }
+                
+                const now = Date.now();
+                const timeSinceLastRequest = now - this.lastRequestTime;
+                
+                if (timeSinceLastRequest < this.requestDelay) {
+                    setTimeout(() => this.processQueue(), this.requestDelay - timeSinceLastRequest);
+                    return;
+                }
+                
+                const request = this.queue.shift();
+                this.inFlight++;
+                this.lastRequestTime = now;
+                
+                const startTime = now;
+                
+                request.requestFn()
+                    .then(result => {
+                        this.inFlight--;
+                        this.failureCount = Math.max(0, this.failureCount - 1);
+                        this.pendingRequests.delete(request.dedupKey);
+                        request.resolve(result);
+                        
+                        const duration = Date.now() - startTime;
+                        // Don't adjust delay - keep constant for predictable fast performance
+                        
+                        EventBus.publish('request.success', { requestId: request.requestId, duration });
+                        
+                        this.processQueue();
+                    })
+                    .catch(error => {
+                        this.inFlight--;
+                        this.failureCount++;
+                        this.pendingRequests.delete(request.dedupKey);
+                        
+                        if (this.failureCount >= this.maxFailures) {
+                            this.openCircuitBreaker();
+                        }
+                        
+                        EventBus.publish('request.failed', { requestId: request.requestId, error: error.message });
+                        
+                        request.reject(error);
+                        this.processQueue();
+                    });
+            },
+            
+            openCircuitBreaker: function() {
+                this.circuitBreakerOpen = true;
+                EventBus.publish('circuit.open', { timestamp: Date.now() });
+                
+                setTimeout(() => {
+                    this.circuitBreakerOpen = false;
+                    this.failureCount = 0;
+                    EventBus.publish('circuit.closed', { timestamp: Date.now() });
+                }, this.circuitResetTime);
+            },
+            
+            wrap: function(requestFn, priority = 1) {
+                return this.enqueue(requestFn, priority);
+            }
+        };
+
+        // ========== INIT ==========
+        window.addEventListener('DOMContentLoaded', init);
+
+        function init() {
+            StatusIndicator.init();
+            VirtualActor.init();
+            PartitionRouter.init();
+            EventBus.init();
+            setupEventSubscriptions();
+            
+            // CRITICAL: Load user email first for self-filter to work
+            google.script.run
+                .withSuccessHandler(function(email) {
+                    myUserId = email;
+                    console.log('👤 User identified: ' + myUserId);
+                    
+                    // Now load bookmarks
+                    loadBookmarks();
+                    setupEventListeners();
+                    startSync();
+                })
+                .withFailureHandler(function(err) {
+                    console.error('Failed to get user email:', err);
+                    myUserId = 'user_' + Date.now();
+                    
+                    // Continue anyway
+                    loadBookmarks();
+                    setupEventListeners();
+                    startSync();
+                })
+                .getUserEmail();
+        }
+        
+        function setupEventSubscriptions() {
+            // Subscribe to data change events
+            EventBus.subscribe('data.bookmarks.changed', function(data) {
+                if (data.source !== 'local') {
+                    loadBookmarks(true);
+                }
+            }, { priority: 3 });
+            
+            // Subscribe to sync events
+            EventBus.subscribe('sync.completed', function(data) {
+                if (data.hasChanges) {
+                    buildSearchIndex();
+                    render();
+                }
+            }, { priority: 2 });
+            
+            // Subscribe to circuit breaker events
+            EventBus.subscribe('circuit.open', function() {
+                showStatus('⚠️ Backend connection issue. Auto-retrying every 8 seconds. Your changes are safe.', 'error');
+                StatusIndicator.setStatus('error', 'Connection failed');
+            });
+            
+            EventBus.subscribe('circuit.closed', function() {
+                showStatus('✅ Connection restored! All features active.', 'success');
+                StatusIndicator.setStatus('ready', 'Connected');
+            });
+            
+            // Subscribe to request failures for monitoring
+            let failureCount = 0;
+            EventBus.subscribe('request.failed', function(data) {
+                failureCount++;
+                if (failureCount >= 8) {
+                    console.warn('Multiple request failures detected');
+                }
+            });
+            
+            EventBus.subscribe('request.success', function() {
+                failureCount = Math.max(0, failureCount - 1);
+            });
+            
+            // Actor lifecycle events
+            EventBus.subscribe('actor.activated', function(data) {
+                console.log('Virtual Actor activated:', data);
+            });
+            
+            EventBus.subscribe('actor.deactivated', function(data) {
+                console.log('Virtual Actor deactivated:', data);
+            });
+        }
+
+        function setupEventListeners() {
+            document.getElementById('searchInput').addEventListener('input', handleSearch);
+            document.getElementById('addBookmarkBtn').addEventListener('click', showAddBookmarkModal);
+            document.getElementById('addCategoryBtn').addEventListener('click', showAddCategoryModal);
+            document.getElementById('saveBookmarkBtn').addEventListener('click', saveBookmark);
+            document.getElementById('cancelBookmarkBtn').addEventListener('click', hideAddBookmarkModal);
+            document.getElementById('saveCategoryBtn').addEventListener('click', saveCategory);
+            document.getElementById('cancelCategoryBtn').addEventListener('click', hideAddCategoryModal);
+            
+            const saveEditBtn = document.getElementById('saveEditCategoryBtn');
+            const cancelEditBtn = document.getElementById('cancelEditCategoryBtn');
+            
+            if (saveEditBtn && cancelEditBtn) {
+                saveEditBtn.addEventListener('click', saveEditCategory);
+                cancelEditBtn.addEventListener('click', hideEditCategoryModal);
+            } else {
+                console.error('Edit category buttons not found!', saveEditBtn, cancelEditBtn);
+            }
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', function(e) {
+                const activeElement = document.activeElement;
+                const isModalOpen = document.getElementById('addBookmarkModal').classList.contains('show') ||
+                                   document.getElementById('addCategoryModal').classList.contains('show');
+                
+                // Ctrl/Cmd + K for search focus (only if no modal open)
+                if ((e.ctrlKey || e.metaKey) && e.key === 'k' && !isModalOpen) {
+                    e.preventDefault();
+                    document.getElementById('searchInput').focus();
+                }
+                // Ctrl/Cmd + B for add bookmark (only if no modal open)
+                if ((e.ctrlKey || e.metaKey) && e.key === 'b' && !isModalOpen) {
+                    e.preventDefault();
+                    showAddBookmarkModal();
+                }
+                // Escape to close modals
+                if (e.key === 'Escape') {
+                    hideAddBookmarkModal();
+                    hideAddCategoryModal();
+                }
+                // Enter in modals to save (only if not in textarea and modal is open)
+                if (e.key === 'Enter' && !e.shiftKey && activeElement.tagName !== 'TEXTAREA') {
+                    if (document.getElementById('addBookmarkModal').classList.contains('show')) {
+                        e.preventDefault();
+                        saveBookmark();
+                    } else if (document.getElementById('addCategoryModal').classList.contains('show')) {
+                        e.preventDefault();
+                        saveCategory();
+                    }
+                }
+            });
+
+            // Close modals on outside click
+            document.getElementById('addBookmarkModal').addEventListener('click', function(e) {
+                if (e.target === this) hideAddBookmarkModal();
+            });
+            document.getElementById('addCategoryModal').addEventListener('click', function(e) {
+                if (e.target === this) hideAddCategoryModal();
+            });
+
+            // Confirmation modal handlers
+            document.getElementById('confirmOkBtn').addEventListener('click', function() {
+                if (confirmCallback) {
+                    const callback = confirmCallback;
+                    hideConfirmModal();
+                    callback(true);
+                }
+            });
+            document.getElementById('confirmCancelBtn').addEventListener('click', function() {
+                if (confirmCallback) {
+                    const callback = confirmCallback;
+                    hideConfirmModal();
+                    callback(false);
+                }
+            });
+            document.getElementById('confirmModal').addEventListener('click', function(e) {
+                if (e.target === this && confirmCallback) {
+                    const callback = confirmCallback;
+                    hideConfirmModal();
+                    callback(false);
+                }
+            });
+        }
+
+        // ========== DATA LOADING WITH FALLBACK ==========
+        function loadBookmarks(fullLoad = false, forceBackend = false) {
+            if (fullLoad || !categoryIndex) {
+                // Try local actor state first (local-first)
+                const cachedData = VirtualActor.getState('bookmarks_data');
+                if (cachedData && !fullLoad && !forceBackend) {
+                    bookmarksData = cachedData;
+                    localLastModified = cachedData.lastModified;
+                    
+                    categoryIndex = cachedData.categories.map(cat => ({
+                        id: cat.id,
+                        name: cat.name,
+                        count: (cat.bookmarks || []).length
+                    }));
+                    
+                    cachedData.categories.forEach(cat => loadedCategories.add(cat.id));
+                    buildSearchIndex();
+                    render();
+                    
+                    StatusIndicator.setStatus('ready');
+                    
+                    // Async refresh from backend
+                    setTimeout(() => loadFromBackend(), 1000);
+                    return;
+                }
+                
+                loadFromBackend();
+            } else {
+                render();
+            }
+        }
+        
+        function loadFromBackend() {
+            const partitionId = VirtualActor.partitionId; // Use actor's partition
+            const loadStartTime = Date.now(); // Track load time for performance metrics
+            
+            console.log('🔄 Loading from backend...');
+            
+            RequestBalancer.wrap(() => {
+                return new Promise((resolve, reject) => {
+                    google.script.run
+                        .withSuccessHandler(resolve)
+                        .withFailureHandler(reject)
+                        .getBookmarks();
+                });
+            }, 3).then(function(data) {
+                console.log('✅ Backend data received:', data);
+                PartitionRouter.recordOperation(partitionId, true);
+                
+                if (!data || !data.categories) {
+                    console.warn('⚠️ No data or categories in response');
+                    if (!bookmarksData || !bookmarksData.categories || bookmarksData.categories.length === 0) {
+                        bookmarksData = { categories: [], lastModified: Date.now() };
+                    }
+                    render();
+                    return;
+                }
+                
+                console.log('📦 Processing ' + data.categories.length + ' categories');
+                bookmarksData = data;
+                localLastModified = data.lastModified;
+                
+                // Store in actor state (local cache)
+                VirtualActor.setState('bookmarks_data', data);
+                
+                categoryIndex = data.categories.map(cat => ({
+                    id: cat.id,
+                    name: cat.name,
+                    count: (cat.bookmarks || []).length
+                }));
+                
+                data.categories.forEach(cat => loadedCategories.add(cat.id));
+                buildSearchIndex();
+                render();
+                
+                StatusIndicator.setStatus('ready');
+                StatusIndicator.recordSyncTime(Date.now() - loadStartTime);
+            }).catch(function(error) {
+                console.error('❌ Backend load error:', error);
+                PartitionRouter.recordOperation(partitionId, false);
+                // Only show error if we have no cached data at all
+                if (!bookmarksData || !bookmarksData.categories || bookmarksData.categories.length === 0) {
+                    StatusIndicator.setStatus('error', 'Connection failed');
+                }
+                handleLoadError(error);
+            });
+        }
+        
+        function handleLoadError(error) {
+            if (bookmarksData && bookmarksData.categories && bookmarksData.categories.length > 0) {
+                console.warn('Load failed, using cached data:', error);
+                showStatus('⚠️ Connection issue. Showing cached data. Changes will sync when connection is restored.', 'warning');
+                StatusIndicator.setStatus('warning', 'Using cached data');
+                render();
+            } else {
+                const main = document.getElementById('mainContent');
+                main.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">⚠️</div>
+                        <h3>Connection Error</h3>
+                        <p>Please retry or refresh the page</p>
+                        <button class="btn" onclick="loadBookmarks(true)" style="margin-top: 16px;">Retry</button>
+                    </div>
+                `;
+            }
+        }
+
+        // ========== SYNC (EVENT-DRIVEN + MINIMAL POLLING) ==========
+        function startSync() {
+            // Ultra-relaxed background polling (60s)
+            syncInterval = setInterval(checkForUpdates, syncCheckInterval);
+            
+            // Backend notification polling (1s) - INSTANT cross-user sync for 25 concurrent users
+            changeNotificationInterval = setInterval(checkForChangeNotifications, 1000);
+            
+            // Initialize last known change time from backend with HIGH priority
+            RequestBalancer.wrap(() => {
+                return new Promise((resolve, reject) => {
+                    google.script.run
+                        .withSuccessHandler(resolve)
+                        .withFailureHandler(reject)
+                        .getChangeNotification();
+                });
+            }, 5).then(function(notification) {
+                lastKnownChangeTime = notification.timestamp || Date.now();
+                console.log('🚀 Real-time sync initialized (User: ' + myUserId + ') - checking every 1s for changes from 25 concurrent users');
+                // After initial notification, set status to ready if not already syncing AND we have data loaded
+                if (StatusIndicator.currentStatus !== 'syncing' && bookmarksData && bookmarksData.categories) {
+                    StatusIndicator.setStatus('ready');
+                }
+            }).catch(function() {
+                lastKnownChangeTime = Date.now();
+            });
+        }
+
+        function checkForUpdates() {
+            const now = Date.now();
+            if (syncPaused || (now - lastSyncCheck) < 10000) {
+                return;
+            }
+            
+            lastSyncCheck = now;
+            const indicator = document.getElementById('syncIndicator');
+            if (indicator) {
+                indicator.classList.add('syncing');
+            }
+
+            RequestBalancer.wrap(() => {
+                return new Promise((resolve, reject) => {
+                    google.script.run
+                        .withSuccessHandler(resolve)
+                        .withFailureHandler(reject)
+                        .getLastModified();
+                });
+            }, 1).then(function(serverModified) {
+                if (indicator) {
+                    indicator.classList.remove('syncing');
+                }
+                if (serverModified > localLastModified) {
+                    EventBus.publish('sync.completed', { hasChanges: true, serverModified });
+                    loadBookmarks();
+                } else {
+                    EventBus.publish('sync.completed', { hasChanges: false, serverModified });
+                }
+            }).catch(function(error) {
+                if (indicator) {
+                    indicator.classList.remove('syncing');
+                }
+                EventBus.publish('sync.failed', { error: error.message });
+            });
+        }
+        
+        // Aggressive sync after save - checks rapidly for 30s then stops
+        function triggerAggressiveSync() {
+            aggressiveSyncCount = 0;
+            
+            if (aggressiveSyncTimeout) {
+                clearInterval(aggressiveSyncTimeout);
+            }
+            
+            // Check every 10s for 30s (3 checks total - ultra-relaxed)
+            aggressiveSyncTimeout = setInterval(function() {
+                aggressiveSyncCount++;
+                
+                if (aggressiveSyncCount >= 3) {
+                    clearInterval(aggressiveSyncTimeout);
+                    aggressiveSyncTimeout = null;
+                    return;
+                }
+                
+                checkForUpdates();
+            }, aggressiveSyncInterval);
+            
+            // Immediate first check
+            checkForUpdates();
+        }
+        
+        function checkForChangeNotifications() {
+            // Skip if sync is paused (user is making changes)
+            if (syncPaused) {
+                return;
+            }
+            
+            // Poll backend notification flag (lightweight - just timestamp check)
+            // ULTRA-FAST: Runs every 1s for INSTANT 25-user sync
+            RequestBalancer.wrap(() => {
+                return new Promise((resolve, reject) => {
+                    google.script.run
+                        .withSuccessHandler(resolve)
+                        .withFailureHandler(reject)
+                        .getChangeNotification();
+                });
+            }, 5).then(function(notification) {
+                // Deduplicate rapid changes from multiple users
+                if (!notification || !notification.timestamp) return;
+                
+                // Check if backend flag changed (another user made changes)
+                if (notification.timestamp > lastKnownChangeTime) {
+                    const previousChangeTime = lastKnownChangeTime;
+                    lastKnownChangeTime = notification.timestamp;
+                    
+                    // Skip sync if this is initial load (lastKnownChangeTime was 0)
+                    if (previousChangeTime === 0) {
+                        console.log('📋 Initial sync notification received - skipping UI update');
+                        return;
+                    }
+                    
+                    // Skip sync if this is MY OWN change (check userId, not timestamp)
+                    // This is more reliable than timestamp-based filtering
+                    if (myUserId && notification.userId === myUserId) {
+                        console.log('📝 My own change detected (userId match) - skipping sync notification');
+                        return;
+                    }
+                    
+                    // Also skip if sync is currently paused (user is making changes)
+                    if (syncPaused) {
+                        console.log('⏸️ Sync paused - skipping notification');
+                        return;
+                    }
+                    
+                    // Track active users
+                    activeUsers.add(notification.userId);
+                    
+                    // Auto-clear active users after 30 seconds of inactivity
+                    if (activeUserTimeout) clearTimeout(activeUserTimeout);
+                    activeUserTimeout = setTimeout(() => {
+                        activeUsers.clear();
+                        StatusIndicator.badge.style.display = 'none';
+                    }, 30000);
+                    
+                    // Show active user count if multiple users detected
+                    if (activeUsers.size > 0) {
+                        StatusIndicator.showActiveUsers(activeUsers.size + 1); // +1 for self
+                    }
+                    
+                    // Format user display name (email username or truncated ID)
+                    const userDisplayName = notification.userId.includes('@') || notification.userId.length < 15 ? 
+                        notification.userId : notification.userId.substr(-6);
+                    
+                    // Show syncing status with user name
+                    StatusIndicator.setStatus('syncing', userDisplayName + ' made changes');
+                    
+                    // Trigger INSTANT sync with HIGHEST priority (10 = urgent cross-machine update)
+                    console.log('🔄 REAL-TIME SYNC: Change from "' + notification.userId + '" (action: ' + notification.action + ') → You: ' + myUserId);
+                    console.log('⏱️ Latency: ' + (Date.now() - notification.timestamp) + 'ms | Active users detected');
+                    
+                    // Force immediate backend reload (bypass cache) with TOP priority
+                    const indicator = document.getElementById('syncIndicator');
+                    if (indicator) {
+                        indicator.classList.add('syncing');
+                    }
+                    
+                    const syncStartTime = Date.now();
+                    
+                    // Use HIGHEST priority (10) for instant cross-user sync
+                    RequestBalancer.wrap(() => {
+                        return new Promise((resolve, reject) => {
+                            google.script.run
+                                .withSuccessHandler(resolve)
+                                .withFailureHandler(reject)
+                                .getBookmarks();
+                        });
+                    }, 10).then(function(data) {
+                        if (indicator) {
+                            indicator.classList.remove('syncing');
+                        }
+                        
+                        // ALWAYS set ready status, even if no new data
+                        StatusIndicator.setStatus('ready');
+                        
+                        if (data && data.lastModified > localLastModified) {
+                            bookmarksData = data;
+                            localLastModified = data.lastModified;
+                            VirtualActor.setState('bookmarks_data', data);
+                            
+                            // Update category index
+                            categoryIndex = data.categories.map(cat => ({
+                                id: cat.id,
+                                name: cat.name,
+                                count: (cat.bookmarks || []).length
+                            }));
+                            data.categories.forEach(cat => loadedCategories.add(cat.id));
+                            
+                            const syncDuration = Date.now() - syncStartTime;
+                            console.log('✅ REAL-TIME SYNC COMPLETE: ' + syncDuration + 'ms');
+                            StatusIndicator.recordSyncTime(syncDuration);
+                            
+                            // Async rendering - don't block status update
+                            requestAnimationFrame(() => {
+                                buildSearchIndex();
+                                render();
+                            });
+                            
+                            const totalLatency = Date.now() - notification.timestamp;
+                            console.log('✅ Sync completed in ' + syncDuration + 'ms (total latency: ' + totalLatency + 'ms)');
+                            
+                            const actionMessages = {
+                                'addBookmark': 'added bookmark',
+                                'updateBookmark': 'updated bookmark',
+                                'deleteBookmark': 'deleted bookmark',
+                                'reorderBookmarks': 'reordered bookmarks',
+                                'addCategory': 'added category',
+                                'updateCategory': 'renamed category',
+                                'deleteCategory': 'deleted category'
+                            };
+                            const actionMsg = actionMessages[notification.action] || 'made changes';
+                            const userLabel = notification.userId.startsWith('user_') ? 
+                                'User ' + notification.userId.substr(-6) : notification.userId;
+                            
+                            showStatus('✅ ' + userLabel + ' ' + actionMsg + ' (synced)', 'success');
+                            
+                            // Publish sync event
+                            EventBus.publish('sync.completed', {
+                                hasChanges: true,
+                                source: 'cross-machine',
+                                userId: notification.userId,
+                                action: notification.action
+                            });
+                        } else {
+                            // No new data - already set status at top
+                        }
+                    }).catch(function(error) {
+                        if (indicator) {
+                            indicator.classList.remove('syncing');
+                        }
+                        console.warn('Cross-user sync failed:', error);
+                        // Fast retry for 25-user resilience - don't spam user with errors
+                        // Auto-retry happens silently every 300ms
+                        setTimeout(checkForChangeNotifications, 300);
+                    });
+                }
+            }).catch(function(e) {
+                // Silent fail - will retry in next 2s cycle
+                console.warn('Change notification check failed:', e);
+            });
+        }
+        
+        function pauseSync() {
+            syncPaused = true;
+        }
+        
+        function resumeSync() {
+            syncPaused = false;
+        }
+
+        // ========== SEARCH (ULTRA-FAST & ACCURATE) ==========
+        let searchDebounce = null;
+        
+        function handleSearch(e) {
+            const newTerm = e.target.value.toLowerCase().trim();
+            
+            if (searchDebounce) clearTimeout(searchDebounce);
+            
+            // Instant search for short queries, debounced for longer
+            const delay = newTerm.length <= 2 ? 300 : 400;
+            
+            searchDebounce = setTimeout(function() {
+                searchTerm = newTerm;
+                render();
+            }, delay);
+        }
+        
+        // ========== FAVICON UTILITY ==========
+        function getFaviconUrl(url) {
+            try {
+                const urlObj = new URL(url);
+                const domain = urlObj.hostname;
+                const fullUrl = url.toLowerCase();
+                
+                // Google services - hardcoded official icons
+                if (domain === 'mail.google.com') {
+                    return 'https://ssl.gstatic.com/ui/v1/icons/mail/rfr/gmail.ico';
+                }
+                if (domain === 'docs.google.com') {
+                    // Detect document type from URL
+                    if (fullUrl.includes('/spreadsheets/')) {
+                        return 'https://ssl.gstatic.com/docs/spreadsheets/favicon3.ico';
+                    } else if (fullUrl.includes('/document/')) {
+                        return 'https://ssl.gstatic.com/docs/documents/images/kix-favicon7.ico';
+                    } else if (fullUrl.includes('/presentation/')) {
+                        return 'https://ssl.gstatic.com/docs/presentations/images/favicon5.ico';
+                    } else if (fullUrl.includes('/forms/')) {
+                        return 'https://ssl.gstatic.com/docs/forms/forms_favicon_1.ico';
+                    }
+                    return 'https://ssl.gstatic.com/docs/documents/images/kix-favicon7.ico';
+                }
+                if (domain === 'drive.google.com') {
+                    return 'https://ssl.gstatic.com/images/branding/product/1x/drive_2020q4_32dp.png';
+                }
+                if (domain === 'calendar.google.com') {
+                    return 'https://calendar.google.com/googlecalendar/images/favicons_2020q4/calendar_31.ico';
+                }
+                
+                // Keyword detection - search in full URL for service names
+                const serviceKeywords = {
+                    'configurator': 'https://api.iconify.design/mdi:cog.svg?color=%23666666',
+                    'grafana': 'https://www.google.com/s2/favicons?domain=grafana.com&sz=64',
+                    'graylog': 'https://www.google.com/s2/favicons?domain=graylog.org&sz=64',
+                    'rabbitmq': 'https://www.google.com/s2/favicons?domain=rabbitmq.com&sz=64',
+                    'rmq': 'https://www.google.com/s2/favicons?domain=rabbitmq.com&sz=64',
+                    'rabbit': 'https://www.google.com/s2/favicons?domain=rabbitmq.com&sz=64',
+                    'jira': 'https://www.google.com/s2/favicons?domain=atlassian.com&sz=64',
+                    'confluence': 'https://www.google.com/s2/favicons?domain=atlassian.com&sz=64',
+                    'jenkins': 'https://www.google.com/s2/favicons?domain=jenkins.io&sz=64',
+                    'gitlab': 'https://www.google.com/s2/favicons?domain=gitlab.com&sz=64',
+                    'github': 'https://www.google.com/s2/favicons?domain=github.com&sz=64',
+                    'bitbucket': 'https://www.google.com/s2/favicons?domain=bitbucket.org&sz=64',
+                    'openshift': 'https://www.google.com/s2/favicons?domain=redhat.com&sz=64',
+                    'kubernetes': 'https://www.google.com/s2/favicons?domain=kubernetes.io&sz=64',
+                    'k8s': 'https://www.google.com/s2/favicons?domain=kubernetes.io&sz=64',
+                    'prometheus': 'https://www.google.com/s2/favicons?domain=prometheus.io&sz=64',
+                    'elasticsearch': 'https://www.google.com/s2/favicons?domain=elastic.co&sz=64',
+                    'kibana': 'https://www.google.com/s2/favicons?domain=elastic.co&sz=64',
+                    'logstash': 'https://www.google.com/s2/favicons?domain=elastic.co&sz=64',
+                    'sonarqube': 'https://www.google.com/s2/favicons?domain=sonarqube.org&sz=64',
+                    'nexus': 'https://www.google.com/s2/favicons?domain=sonatype.com&sz=64',
+                    'artifactory': 'https://www.google.com/s2/favicons?domain=jfrog.com&sz=64',
+                    'terraform': 'https://www.google.com/s2/favicons?domain=terraform.io&sz=64',
+                    'ansible': 'https://www.google.com/s2/favicons?domain=ansible.com&sz=64',
+                    'docker': 'https://www.google.com/s2/favicons?domain=docker.com&sz=64',
+                    'portainer': 'https://www.google.com/s2/favicons?domain=portainer.io&sz=64',
+                    'rancher': 'https://www.google.com/s2/favicons?domain=rancher.com&sz=64',
+                    'vault': 'https://www.google.com/s2/favicons?domain=vaultproject.io&sz=64',
+                    'consul': 'https://www.google.com/s2/favicons?domain=consul.io&sz=64',
+                    'nginx': 'https://www.google.com/s2/favicons?domain=nginx.com&sz=64',
+                    'apache': 'https://www.google.com/s2/favicons?domain=apache.org&sz=64',
+                    'mysql': 'https://www.google.com/s2/favicons?domain=mysql.com&sz=64',
+                    'postgres': 'https://www.google.com/s2/favicons?domain=postgresql.org&sz=64',
+                    'mongodb': 'https://www.google.com/s2/favicons?domain=mongodb.com&sz=64',
+                    'redis': 'https://www.google.com/s2/favicons?domain=redis.io&sz=64',
+                    'tower': 'https://www.google.com/s2/favicons?domain=ansible.com&sz=64',
+                    'awx': 'https://www.google.com/s2/favicons?domain=ansible.com&sz=64',
+                    'argo': 'https://www.google.com/s2/favicons?domain=argoproj.github.io&sz=64',
+                    'argocd': 'https://www.google.com/s2/favicons?domain=argoproj.github.io&sz=64',
+                    'incident': 'https://www.google.com/s2/favicons?domain=incident.io&sz=64',
+                    'pagerduty': 'https://www.google.com/s2/favicons?domain=pagerduty.com&sz=64',
+                    'datadog': 'https://www.google.com/s2/favicons?domain=datadoghq.com&sz=64',
+                    'newrelic': 'https://www.google.com/s2/favicons?domain=newrelic.com&sz=64',
+                    'splunk': 'https://www.google.com/s2/favicons?domain=splunk.com&sz=64'
+                };
+                
+                // Check for keyword matches in URL
+                for (const [keyword, faviconUrl] of Object.entries(serviceKeywords)) {
+                    if (fullUrl.includes(keyword)) {
+                        return faviconUrl;
+                    }
+                }
+                
+                // For all other sites, use Google Favicon service
+                return 'https://www.google.com/s2/favicons?domain=' + domain + '&sz=64';
+            } catch (e) {
+                // Invalid URL - return empty (will hide via onerror)
+                return '';
+            }
+        }
+        
+        // Build inverted index for O(1) lookups
+        function buildSearchIndex() {
+            searchIndex = {
+                byWord: new Map(),
+                byPrefix: new Map(),
+                bookmarks: []
+            };
+            
+            searchCache.clear();
+            
+            bookmarksData.categories.forEach(category => {
+                (category.bookmarks || []).forEach(bookmark => {
+                    const item = {
+                        bookmark,
+                        categoryId: category.id,
+                        categoryName: category.name
+                    };
+                    
+                    searchIndex.bookmarks.push(item);
+                    
+                    // Index title words
+                    indexWords(bookmark.title, item, 'title');
+                    
+                    // Index URL parts
+                    indexWords(bookmark.url, item, 'url');
+                    
+                    // Index tags
+                    if (bookmark.tags) {
+                        bookmark.tags.forEach(tag => {
+                            indexWords(tag, item, 'tag');
+                        });
+                    }
+                    
+                    // Index category name
+                    indexWords(category.name, item, 'category');
+                });
+            });
+        }
+        
+        function indexWords(text, item, field) {
+            if (!text) return;
+            
+            const words = text.toLowerCase()
+                .split(/[\s\-_\.:/]+/)
+                .filter(w => w.length > 0);
+            
+            words.forEach(word => {
+                // Exact word matching
+                if (!searchIndex.byWord.has(word)) {
+                    searchIndex.byWord.set(word, []);
+                }
+                searchIndex.byWord.get(word).push({ item, field, word });
+                
+                // Prefix matching (for autocomplete feel)
+                for (let i = 1; i <= Math.min(word.length, 6); i++) {
+                    const prefix = word.substring(0, i);
+                    if (!searchIndex.byPrefix.has(prefix)) {
+                        searchIndex.byPrefix.set(prefix, new Set());
+                    }
+                    searchIndex.byPrefix.get(prefix).add(item);
+                }
+            });
+        }
+
+        function filterBookmarks(bookmarks) {
+            if (!searchTerm) return bookmarks;
+            
+            // Check cache first
+            if (searchCache.has(searchTerm)) {
+                const cachedIds = searchCache.get(searchTerm);
+                return bookmarks.filter(b => cachedIds.has(b.id));
+            }
+            
+            // Multi-word search support
+            const searchWords = searchTerm.split(/\s+/).filter(w => w.length > 0);
+            const results = new Map(); // bookmark.id -> score
+            
+            searchWords.forEach(word => {
+                // Exact word matches (highest score)
+                if (searchIndex.byWord.has(word)) {
+                    searchIndex.byWord.get(word).forEach(match => {
+                        const id = match.item.bookmark.id;
+                        const score = getFieldScore(match.field) * 10;
+                        results.set(id, (results.get(id) || 0) + score);
+                    });
+                }
+                
+                // Prefix matches (medium score)
+                if (searchIndex.byPrefix.has(word)) {
+                    searchIndex.byPrefix.get(word).forEach(item => {
+                        const id = item.bookmark.id;
+                        if (!results.has(id)) {
+                            results.set(id, 5);
+                        }
+                    });
+                }
+                
+                // Fuzzy substring matches (low score)
+                searchIndex.bookmarks.forEach(item => {
+                    const b = item.bookmark;
+                    const id = b.id;
+                    
+                    if (results.has(id)) return; // Already matched
+                    
+                    if (b.title.toLowerCase().includes(word)) {
+                        results.set(id, (results.get(id) || 0) + 3);
+                    } else if (b.url.toLowerCase().includes(word)) {
+                        results.set(id, (results.get(id) || 0) + 2);
+                    } else if (b.tags && b.tags.some(t => t.toLowerCase().includes(word))) {
+                        results.set(id, (results.get(id) || 0) + 2);
+                    }
+                });
+            });
+            
+            // Filter and sort by relevance
+            const filteredIds = new Set(results.keys());
+            const filtered = bookmarks.filter(b => filteredIds.has(b.id));
+            
+            // Sort by score (highest first)
+            filtered.sort((a, b) => {
+                const scoreA = results.get(a.id) || 0;
+                const scoreB = results.get(b.id) || 0;
+                return scoreB - scoreA;
+            });
+            
+            // Cache results
+            searchCache.set(searchTerm, filteredIds);
+            
+            // Limit cache size
+            if (searchCache.size > 50) {
+                const firstKey = searchCache.keys().next().value;
+                searchCache.delete(firstKey);
+            }
+            
+            return filtered;
+        }
+        
+        function getFieldScore(field) {
+            switch(field) {
+                case 'title': return 10;
+                case 'tag': return 8;
+                case 'category': return 6;
+                case 'url': return 4;
+                default: return 1;
+            }
+        }
+
+        // ========== RENDERING (OPTIMIZED FOR 2000+ BOOKMARKS) ==========
+        function render() {
+            const main = document.getElementById('mainContent');
+            
+            if (!bookmarksData || !bookmarksData.categories) {
+                main.innerHTML = `<div class="loading">Loading bookmarks...</div>`;
+                return;
+            }
+            
+            if (bookmarksData.categories.length === 0) {
+                main.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📚</div>
+                        <h3>No bookmarks yet</h3>
+                        <p>Add your first bookmark to get started</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const fragment = document.createDocumentFragment();
+            let totalVisible = 0;
+            let renderedCount = 0;
+            const MAX_INITIAL_RENDER = 1000;
+
+            bookmarksData.categories.forEach(category => {
+                const filteredBookmarks = filterBookmarks(category.bookmarks || []);
+                
+                if (filteredBookmarks.length === 0 && searchTerm) return;
+
+                totalVisible += filteredBookmarks.length;
+                
+                const categoryDiv = document.createElement('div');
+                categoryDiv.className = 'category';
+                categoryDiv.innerHTML = `
+                    <div class="category-header">
+                        <div>
+                            <span class="category-name">${escapeHtml(category.name)}</span>
+                            <span class="bookmark-count">${filteredBookmarks.length}</span>
+                        </div>
+                        <div class="category-actions">
+                            <button class="category-open-all-btn" data-action="open-all" data-category="${escapeHtml(category.id)}">🚀 Open All</button>
+                            <button class="category-edit-btn" data-action="edit-category" data-category="${escapeHtml(category.id)}">✏️ Edit</button>
+                            <button class="category-delete-btn" data-action="delete-category" data-category="${escapeHtml(category.id)}">Delete</button>
+                        </div>
+                    </div>
+                    <div class="bookmarks-grid"></div>
+                `;
+                
+                const grid = categoryDiv.querySelector('.bookmarks-grid');
+                
+                // Render first 100 bookmarks per category, rest on demand
+                const CHUNK_SIZE = 100;
+                const bookmarksToRender = filteredBookmarks.slice(0, Math.min(CHUNK_SIZE, Math.min(filteredBookmarks.length, MAX_INITIAL_RENDER - renderedCount)));
+                
+                bookmarksToRender.forEach(b => {
+                    grid.appendChild(createBookmarkElement(b, category.id));
+                    renderedCount++;
+                });
+                
+                if (bookmarksToRender.length < filteredBookmarks.length) {
+                    const remaining = filteredBookmarks.length - bookmarksToRender.length;
+                    const loadMoreDiv = document.createElement('div');
+                    loadMoreDiv.style.padding = '20px';
+                    loadMoreDiv.style.textAlign = 'center';
+                    loadMoreDiv.innerHTML = `<button class="btn btn-secondary" onclick="expandCategory('${escapeHtml(category.id)}')">▾ Show ${remaining} more</button>`;
+                    grid.appendChild(loadMoreDiv);
+                }
+                
+                fragment.appendChild(categoryDiv);
+            });
+
+            if (totalVisible === 0 && searchTerm) {
+                main.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🔍</div>
+                        <h3>No results</h3>
+                        <p>Try different keywords</p>
+                    </div>
+                `;
+                return;
+            }
+
+            main.innerHTML = '';
+            main.appendChild(fragment);
+            attachDynamicEventListeners();
+        }
+        
+        function createBookmarkElement(bookmark, categoryId) {
+            const div = document.createElement('div');
+            div.className = 'bookmark';
+            div.draggable = true;
+            div.dataset.bookmarkId = bookmark.id;
+            div.dataset.categoryId = categoryId;
+            
+            const tags = bookmark.tags && bookmark.tags.length > 0
+                ? bookmark.tags.map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('')
+                : '';
+            
+            const infoDisplay = bookmark.info ? `<div class="bookmark-url">${escapeHtml(bookmark.info)}</div>` : '';
+            
+            div.innerHTML = `
+                <div class="bookmark-actions">
+                    <button class="bookmark-action-btn" data-action="edit" data-category="${escapeHtml(categoryId)}" data-bookmark="${escapeHtml(bookmark.id)}" title="Edit">✎</button>
+                    <button class="bookmark-action-btn delete" data-action="delete" data-category="${escapeHtml(categoryId)}" data-bookmark="${escapeHtml(bookmark.id)}" title="Delete">×</button>
+                </div>
+                <div class="bookmark-content" data-url="${escapeHtml(bookmark.url)}">
+                    <img class="bookmark-favicon" src="${getFaviconUrl(bookmark.url)}" alt="" onerror="this.style.display='none'">
+                    <div class="bookmark-title">${escapeHtml(bookmark.title)}</div>
+                    ${infoDisplay}
+                    ${tags ? `<div class="bookmark-tags">${tags}</div>` : ''}
+                </div>
+            `;
+            
+            // Add drag & drop event listeners
+            div.addEventListener('dragstart', handleDragStart);
+            div.addEventListener('dragend', handleDragEnd);
+            div.addEventListener('dragover', handleDragOver);
+            div.addEventListener('dragenter', handleDragEnter);
+            div.addEventListener('dragleave', handleDragLeave);
+            div.addEventListener('drop', handleDrop);
+            
+            return div;
+        }
+        
+        let draggedElement = null;
+        let isDragOperationInProgress = false; // Prevent concurrent drag operations
+        
+        function handleDragStart(e) {
+            draggedElement = this;
+            this.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/html', this.innerHTML);
+        }
+        
+        function handleDragEnd(e) {
+            this.classList.remove('dragging');
+            // Remove all drag-over classes
+            document.querySelectorAll('.bookmark').forEach(el => {
+                el.classList.remove('drag-over');
+            });
+            draggedElement = null;
+        }
+        
+        function handleDragOver(e) {
+            if (e.preventDefault) {
+                e.preventDefault();
+            }
+            e.dataTransfer.dropEffect = 'move';
+            return false;
+        }
+        
+        function handleDrop(e) {
+            if (e.stopPropagation) {
+                e.stopPropagation();
+            }
+            e.preventDefault();
+            
+            // CRITICAL: Prevent concurrent operations
+            if (isDragOperationInProgress) {
+                const secondsSinceStart = Math.floor((Date.now() - lastUserAction) / 1000);
+                const estimatedWait = Math.max(0, 10 - secondsSinceStart);
+                
+                console.warn('⚠️ Move in progress - please wait ' + estimatedWait + ' seconds');
+                showStatus('⏳ A bookmark is being moved. Please wait ~' + estimatedWait + ' seconds for sync to complete.', 'warning');
+                this.classList.remove('drag-over');
+                return false;
+            }
+            
+            if (draggedElement !== this) {
+                const draggedCategoryId = draggedElement.dataset.categoryId;
+                const targetCategoryId = this.dataset.categoryId;
+                const draggedBookmarkId = draggedElement.dataset.bookmarkId;
+                const targetBookmarkId = this.dataset.bookmarkId;
+                
+                // Set flag to prevent concurrent operations
+                isDragOperationInProgress = true;
+                lastUserAction = Date.now(); // Track user activity for conflict detection
+                lastUserAction = Date.now(); // Track user activity
+                
+                if (draggedCategoryId === targetCategoryId) {
+                    // Same category - reorder only
+                    reorderBookmarks(draggedCategoryId, draggedBookmarkId, targetBookmarkId);
+                } else {
+                    // Different category - move bookmark
+                    moveBookmarkToCategory(draggedCategoryId, draggedBookmarkId, targetCategoryId, targetBookmarkId);
+                }
+                
+                // Reset flag after operation completes (with timeout safety)
+                setTimeout(() => {
+                    isDragOperationInProgress = false;
+                }, 10000); // 10s max operation time
+            }
+            
+            this.classList.remove('drag-over');
+            return false;
+        }
+        
+        function handleDragLeave(e) {
+            this.classList.remove('drag-over');
+        }
+        
+        function handleDragEnter(e) {
+            if (draggedElement && draggedElement !== this) {
+                // Show drag-over for any bookmark (same or different category)
+                this.classList.add('drag-over');
+            }
+        }
+        
+        function reorderBookmarks(categoryId, draggedBookmarkId, targetBookmarkId) {
+            const category = bookmarksData.categories.find(c => c.id === categoryId);
+            if (!category || !category.bookmarks) return;
+            
+            const draggedIndex = category.bookmarks.findIndex(b => b.id === draggedBookmarkId);
+            const targetIndex = category.bookmarks.findIndex(b => b.id === targetBookmarkId);
+            
+            if (draggedIndex === -1 || targetIndex === -1) return;
+            
+            // Store for rollback
+            const originalOrder = [...category.bookmarks];
+            
+            // INSTANT Reorder locally (optimistic)
+            const [removed] = category.bookmarks.splice(draggedIndex, 1);
+            category.bookmarks.splice(targetIndex, 0, removed);
+            
+            VirtualActor.setState('bookmarks_data', bookmarksData);
+            buildSearchIndex(); // CRITICAL: Rebuild search index
+            render();
+            
+            // Save to backend with proper error handling
+            lastUserAction = Date.now(); // Track this action
+            pauseSync();
+            
+            RequestBalancer.wrap(() => {
+                return new Promise((resolve, reject) => {
+                    google.script.run
+                        .withSuccessHandler(resolve)
+                        .withFailureHandler(reject)
+                        .reorderBookmarks(categoryId, category.bookmarks.map(b => b.id));
+                });
+            }, 2).then(function(result) {
+                localLastModified = result.lastModified;
+                showStatus('✅ Reorder completed! Syncing with other users...', 'success');
+                
+                // Publish reorder event
+                EventBus.publish('data.bookmarks.changed', {
+                    action: 'reorder',
+                    categoryId,
+                    source: 'local'
+                });
+                
+                // INSTANT reload to sync with backend
+                RequestBalancer.wrap(() => {
+                    return new Promise((resolve, reject) => {
+                        google.script.run
+                            .withSuccessHandler(resolve)
+                            .withFailureHandler(reject)
+                            .getBookmarks();
+                    });
+                }, 2).then(function(data) {
+                    if (data && data.categories) {
+                        bookmarksData = data;
+                        localLastModified = data.lastModified;
+                        VirtualActor.setState('bookmarks_data', data);
+                        categoryIndex = data.categories.map(cat => ({
+                            id: cat.id,
+                            name: cat.name,
+                            count: (cat.bookmarks || []).length
+                        }));
+                        data.categories.forEach(cat => loadedCategories.add(cat.id));
+                        buildSearchIndex();
+                        render();
+                    }
+                    
+                    // After reload: set status to ready, resume sync, trigger aggressive sync and notify
+                    StatusIndicator.setStatus('ready');
+                    resumeSync();
+                    triggerAggressiveSync();
+                    EventBus.notifyChange();
+                    console.log('📡 Notified other users of bookmark reorder');
+                    
+                    // CRITICAL: Clear operation flag and update activity
+                    isDragOperationInProgress = false;
+                    lastUserAction = Date.now();
+                }).catch(function(err) {
+                    console.error('Reload after reorder error:', err);
+                    resumeSync();
+                    isDragOperationInProgress = false;
+                });
+            }).catch(function(error) {
+                console.error('Reorder error:', error);
+                const errorMsg = error && error.message ? error.message : 'Connection issue';
+                showStatus('❌ Reorder failed (' + errorMsg + '). Original order restored. Please try again in a moment.', 'error');
+                
+                // CRITICAL ROLLBACK: Restore exact original order
+                category.bookmarks = originalOrder;
+                
+                VirtualActor.setState('bookmarks_data', bookmarksData);
+                buildSearchIndex();
+                render();
+                
+                // ALWAYS resume sync even on failure
+                resumeSync();
+                
+                // CRITICAL: Clear operation flag
+                isDragOperationInProgress = false;
+            });
+        }
+        
+        function moveBookmarkToCategory(sourceCategoryId, bookmarkId, targetCategoryId, targetBookmarkId) {
+            const sourceCategory = bookmarksData.categories.find(c => c.id === sourceCategoryId);
+            const targetCategory = bookmarksData.categories.find(c => c.id === targetCategoryId);
+            
+            if (!sourceCategory || !targetCategory) return;
+            
+            const bookmarkIndex = sourceCategory.bookmarks.findIndex(b => b.id === bookmarkId);
+            if (bookmarkIndex === -1) return;
+            
+            const bookmark = sourceCategory.bookmarks[bookmarkIndex];
+            
+            // Store for rollback
+            const rollbackData = {
+                sourceCategoryId,
+                targetCategoryId,
+                bookmarkId,
+                bookmarkIndex,
+                bookmark: {...bookmark},
+                targetBookmarks: [...targetCategory.bookmarks],
+                sourceBookmarks: [...sourceCategory.bookmarks]
+            };
+            
+            // INSTANT Optimistic move - UI updates immediately
+            sourceCategory.bookmarks.splice(bookmarkIndex, 1);
+            
+            // Find target position
+            const targetIndex = targetCategory.bookmarks.findIndex(b => b.id === targetBookmarkId);
+            if (targetIndex !== -1) {
+                targetCategory.bookmarks.splice(targetIndex, 0, bookmark);
+            } else {
+                targetCategory.bookmarks.push(bookmark);
+            }
+            
+            VirtualActor.setState('bookmarks_data', bookmarksData);
+            buildSearchIndex(); // CRITICAL: Rebuild search index immediately
+            
+            // OPTIMISTIC UPDATE: Show immediately for instant feedback
+            const bookmarkTitle = bookmark.title || 'Bookmark';
+            const targetCatName = targetCategory.name || 'category';
+            render();
+            
+            // Backend update with proper error handling
+            lastUserAction = Date.now(); // Track this action
+            pauseSync();
+            
+            // PRIMARY CALL: Update bookmark with new category
+            RequestBalancer.wrap(() => {
+                return new Promise((resolve, reject) => {
+                    google.script.run
+                        .withSuccessHandler(resolve)
+                        .withFailureHandler(reject)
+                        .updateBookmark(sourceCategoryId, bookmarkId, {
+                            title: bookmark.title,
+                            url: bookmark.url,
+                            info: bookmark.info || '',
+                            tags: bookmark.tags || [],
+                            newCategoryId: targetCategoryId
+                        });
+                });
+            }, 2).then(function(result) {
+                localLastModified = result.lastModified;
+                
+                // Publish move event
+                EventBus.publish('data.bookmarks.changed', {
+                    action: 'move',
+                    sourceCategoryId,
+                    targetCategoryId,
+                    bookmarkId,
+                    source: 'local'
+                });
+                
+                // CRITICAL: Only reorder if position matters
+                if (targetIndex !== -1) {
+                    // Sequential reorder AFTER move completes
+                    return RequestBalancer.wrap(() => {
+                        return new Promise((resolve, reject) => {
+                            google.script.run
+                                .withSuccessHandler(resolve)
+                                .withFailureHandler(reject)
+                                .reorderBookmarks(targetCategoryId, targetCategory.bookmarks.map(b => b.id));
+                        });
+                    }, 2).then(function(reorderResult) {
+                        localLastModified = reorderResult.lastModified;
+                        console.log('✓ Reorder completed after move');
+                        return { moveSuccess: true, reorderSuccess: true };
+                    }).catch(function(reorderError) {
+                        console.warn('Reorder after move failed:', reorderError);
+                        showStatus('⚠️ Move succeeded but reorder failed. Items may be in wrong order. Refresh (F5) to see correct order.', 'warning');
+                        // Move succeeded, reorder failed - acceptable
+                        return { moveSuccess: true, reorderSuccess: false };
+                    });
+                } else {
+                    // No reorder needed
+                    return Promise.resolve({ moveSuccess: true, reorderSuccess: true });
+                }
+            }).then(function(finalResult) {
+                showStatus('✅ Bookmark moved! Syncing with other users...', 'success');
+                
+                // INSTANT reload to sync with backend
+                RequestBalancer.wrap(() => {
+                    return new Promise((resolve, reject) => {
+                        google.script.run
+                            .withSuccessHandler(resolve)
+                            .withFailureHandler(reject)
+                            .getBookmarks();
+                    });
+                }, 2).then(function(data) {
+                    if (data && data.categories) {
+                        bookmarksData = data;
+                        localLastModified = data.lastModified;
+                        VirtualActor.setState('bookmarks_data', data);
+                        categoryIndex = data.categories.map(cat => ({
+                            id: cat.id,
+                            name: cat.name,
+                            count: (cat.bookmarks || []).length
+                        }));
+                        data.categories.forEach(cat => loadedCategories.add(cat.id));
+                        buildSearchIndex();
+                        render();
+                    }
+                    
+                    // After reload: set status to ready, resume sync, trigger aggressive sync and notify
+                    StatusIndicator.setStatus('ready');
+                    resumeSync();
+                    triggerAggressiveSync();
+                    EventBus.notifyChange();
+                    
+                    if (finalResult.reorderSuccess) {
+                        console.log('📡 Notified other users of bookmark move (with reorder)');
+                    } else {
+                        console.log('📡 Notified other users of bookmark move (reorder failed)');
+                    }
+                    
+                    // CRITICAL: Clear operation flag and update activity
+                    isDragOperationInProgress = false;
+                    lastUserAction = Date.now();
+                }).catch(function(err) {
+                    console.error('Reload after move error:', err);
+                    resumeSync();
+                    isDragOperationInProgress = false;
+                });
+            }).catch(function(error) {
+                console.error('Move bookmark error:', error);
+                
+                let errorMsg = '❌ Move failed. ';
+                
+                if (error && error.message) {
+                    if (error.message.includes('timeout')) {
+                        errorMsg += 'Backend connection timed out (>30 sec). ';
+                    } else if (error.message.includes('network')) {
+                        errorMsg += 'Network issue. ';
+                    } else {
+                        errorMsg += 'Error: ' + error.message + '. ';
+                    }
+                }
+                
+                errorMsg += 'Bookmark restored to original position. Try again in 5-10 seconds.';
+                
+                showStatus(errorMsg, 'error');
+                
+                // CRITICAL ROLLBACK: Restore exact original state
+                sourceCategory.bookmarks = rollbackData.sourceBookmarks;
+                targetCategory.bookmarks = rollbackData.targetBookmarks;
+                
+                VirtualActor.setState('bookmarks_data', bookmarksData);
+                buildSearchIndex();
+                render();
+                
+                // ALWAYS resume sync even on failure
+                resumeSync();
+                
+                // CRITICAL: Clear operation flag and update activity
+                isDragOperationInProgress = false;
+                lastUserAction = Date.now();
+            });
+        }
+        
+        let eventListenerAttached = false;
+        
+        function attachDynamicEventListeners() {
+            if (eventListenerAttached) return;
+            eventListenerAttached = true;
+            
+            const main = document.getElementById('mainContent');
+            
+            main.addEventListener('click', function(e) {
+                const target = e.target;
+                
+                const bookmarkContent = target.closest('.bookmark-content');
+                if (bookmarkContent && !target.closest('.bookmark-action-btn')) {
+                    const url = bookmarkContent.getAttribute('data-url');
+                    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+                    return;
+                }
+                
+                const actionBtn = target.closest('.bookmark-action-btn');
+                if (actionBtn) {
+                    e.stopPropagation();
+                    const action = actionBtn.getAttribute('data-action');
+                    const categoryId = actionBtn.getAttribute('data-category');
+                    const bookmarkId = actionBtn.getAttribute('data-bookmark');
+                    
+                    if (action === 'edit') {
+                        editBookmark(categoryId, bookmarkId);
+                    } else if (action === 'delete') {
+                        // Call async function - don't wait for it
+                        deleteBookmark(categoryId, bookmarkId).catch(err => {
+                            console.error('Delete bookmark failed:', err);
+                            showStatus('❌ Bookmark not deleted. Possibly being edited by another user. Try refresh (F5) and retry.', 'error');
+                        });
+                    }
+                    return;
+                }
+                
+                const openAllBtn = target.closest('.category-open-all-btn');
+                if (openAllBtn) {
+                    e.stopPropagation();
+                    openCategoryBookmarks(openAllBtn.getAttribute('data-category'));
+                    return;
+                }
+                
+                const categoryBtn = target.closest('.category-delete-btn');
+                if (categoryBtn) {
+                    e.stopPropagation();
+                    // Call async function - don't wait for it
+                    deleteCategory(categoryBtn.getAttribute('data-category')).catch(err => {
+                        console.error('Delete category failed:', err);
+                        showStatus('❌ Category not deleted. Ensure it\'s empty or try refresh (F5).', 'error');
+                    });
+                    return;
+                }
+                
+                const categoryEditBtn = target.closest('.category-edit-btn');
+                if (categoryEditBtn) {
+                    e.stopPropagation();
+                    editCategory(categoryEditBtn.getAttribute('data-category'));
+                }
+            });
+        }
+
+        // ========== ADD BOOKMARK ==========
+        function showAddBookmarkModal() {
+            if (bookmarksData.categories.length === 0) {
+                showStatus('📁 Please create a category first! Click the "New Category" button.', 'error');
+                return;
+            }
+            
+            editingBookmark = null;
+            document.getElementById('bookmarkModalTitle').textContent = 'Add Bookmark';
+            populateCategorySelect();
+            document.getElementById('bookmarkTitle').value = '';
+            document.getElementById('bookmarkUrl').value = '';
+            document.getElementById('bookmarkInfo').value = '';
+            document.getElementById('bookmarkTags').value = '';
+            document.getElementById('addBookmarkModal').classList.add('show');
+            document.getElementById('bookmarkTitle').focus();
+        }
+
+        function hideAddBookmarkModal() {
+            document.getElementById('addBookmarkModal').classList.remove('show');
+            editingBookmark = null;
+        }
+
+        function populateCategorySelect() {
+            const select = document.getElementById('bookmarkCategory');
+            select.innerHTML = bookmarksData.categories
+                .map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`)
+                .join('');
+        }
+
+        function saveBookmark() {
+            const categoryId = document.getElementById('bookmarkCategory').value;
+            const title = document.getElementById('bookmarkTitle').value.trim();
+            const url = document.getElementById('bookmarkUrl').value.trim();
+            const info = document.getElementById('bookmarkInfo').value.trim();
+            const tagsInput = document.getElementById('bookmarkTags').value.trim();
+
+            if (!title || !url) {
+                showStatus('✏️ Please fill in all required fields: Title and URL are mandatory!', 'error');
+                return;
+            }
+
+            lastUserAction = Date.now(); // Track this action to avoid showing own change notification
+            pauseSync();
+
+            const saveBtn = document.getElementById('saveBookmarkBtn');
+            const cancelBtn = document.getElementById('cancelBookmarkBtn');
+            saveBtn.disabled = true;
+            cancelBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+
+            const tags = tagsInput ? tagsInput.split(',').map(t => t.trim()).filter(t => t) : [];
+
+            // Store rollback data for optimistic updates
+            let rollbackData = null;
+            let optimisticApplied = false;
+            
+            // OPTIMISTIC UPDATE: Only for ADD, NOT for EDIT
+            // Edit operations need to wait for backend to avoid bookmark duplication across users
+            if (!editingBookmark) {
+                const category = bookmarksData.categories.find(c => c.id === categoryId);
+                if (category) {
+                    const tempId = 'temp_' + Date.now();
+                    const newBookmark = { id: tempId, title, url, info, tags };
+                    rollbackData = { categoryId, tempId };
+                    category.bookmarks.push(newBookmark);
+                    VirtualActor.setState('bookmarks_data', bookmarksData);
+                    buildSearchIndex();
+                    render();
+                    hideAddBookmarkModal();
+                    optimisticApplied = true;
+                    showStatus('⏳ Adding bookmark in progress... Please wait.', 'info');
+                    StatusIndicator.setStatus('saving', 'Adding bookmark');
+                }
+            } else {
+                // For EDIT: ΟΧΙ optimistic update για να αποφύγουμε duplicates
+                // Θα κάνουμε instant reload μετά το backend success
+                const oldCategory = bookmarksData.categories.find(c => c.id === editingBookmark.categoryId);
+                
+                if (oldCategory) {
+                    const bookmark = oldCategory.bookmarks.find(b => b.id === editingBookmark.bookmarkId);
+                    if (bookmark) {
+                        // Store old values for potential rollback (αν χρειαστεί)
+                        rollbackData = { 
+                            oldCategoryId: editingBookmark.categoryId,
+                            newCategoryId: categoryId,
+                            bookmarkId: editingBookmark.bookmarkId,
+                            oldValues: { 
+                                title: bookmark.title, 
+                                url: bookmark.url,
+                                info: bookmark.info || '',
+                                tags: [...(bookmark.tags || [])] 
+                            }
+                        };
+                    }
+                }
+            }
+
+            function attemptSave(retryCount = 0) {
+                const maxRetries = 1;
+                
+                // Timeout protection - 10 seconds (relaxed)
+                const timeoutId = setTimeout(() => {
+                    console.error('Save bookmark timeout after 15 seconds');
+                    if (retryCount < maxRetries) {
+                        showStatus('⏱️ Timeout (>30 sec) - Auto-retrying... Don\'t close the window.', 'warning');
+                        attemptSave(retryCount + 1);
+                    } else {
+                        // Final timeout - rollback and show error
+                        if (optimisticApplied && rollbackData) {
+                            if (editingBookmark) {
+                                // Rollback edit: restore old values and move back if needed
+                                const currentCategory = bookmarksData.categories.find(c => c.id === rollbackData.newCategoryId);
+                                const originalCategory = bookmarksData.categories.find(c => c.id === rollbackData.oldCategoryId);
+                                
+                                if (currentCategory) {
+                                    const bookmark = currentCategory.bookmarks.find(b => b.id === rollbackData.bookmarkId);
+                                    if (bookmark) {
+                                        // Restore old values
+                                        bookmark.title = rollbackData.oldValues.title;
+                                        bookmark.url = rollbackData.oldValues.url;
+                                        bookmark.tags = rollbackData.oldValues.tags;
+                                        
+                                        // Move back to original category if changed
+                                        if (rollbackData.newCategoryId !== rollbackData.oldCategoryId && originalCategory) {
+                                            const bookmarkIndex = currentCategory.bookmarks.findIndex(b => b.id === rollbackData.bookmarkId);
+                                            if (bookmarkIndex > -1) {
+                                                currentCategory.bookmarks.splice(bookmarkIndex, 1);
+                                                if (!originalCategory.bookmarks) originalCategory.bookmarks = [];
+                                                originalCategory.bookmarks.push(bookmark);
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                const category = bookmarksData.categories.find(c => c.id === rollbackData.categoryId);
+                                if (category) {
+                                    const index = category.bookmarks.findIndex(b => b.id === rollbackData.tempId);
+                                    if (index > -1) {
+                                        category.bookmarks.splice(index, 1);
+                                    }
+                                }
+                            }
+                            VirtualActor.setState('bookmarks_data', bookmarksData);
+                            buildSearchIndex();
+                            render();
+                        }
+                        showStatus('⏱️ Backend timed out (>30 sec). Try again or check your connection.', 'error');
+                        saveBtn.disabled = false;
+                        cancelBtn.disabled = false;
+                        saveBtn.textContent = 'Save';
+                        resumeSync();
+                    }
+                }, 10000);
+                
+                const onSuccess = function(result) {
+                    clearTimeout(timeoutId);
+                    localLastModified = result.lastModified;
+                    
+                    // For EDIT: Instant reload για να δεις την αλλαγή αμέσως
+                    if (editingBookmark) {
+                        hideAddBookmarkModal();
+                        showStatus('⏳ Updating bookmark in progress... Please wait.', 'info');
+                        
+                        // Direct inline reload με priority 2 (ΟΧΙ deleteState - causes duplicates)
+                        RequestBalancer.wrap(() => {
+                            return new Promise((resolve, reject) => {
+                                google.script.run
+                                    .withSuccessHandler(resolve)
+                                    .withFailureHandler(reject)
+                                    .getBookmarks();
+                            });
+                        }, 2).then(function(data) {
+                            if (data && data.categories) {
+                                bookmarksData = data;
+                                localLastModified = data.lastModified;
+                                VirtualActor.setState('bookmarks_data', data);
+                                categoryIndex = data.categories.map(cat => ({
+                                    id: cat.id,
+                                    name: cat.name,
+                                    count: (cat.bookmarks || []).length
+                                }));
+                                data.categories.forEach(cat => loadedCategories.add(cat.id));
+                                buildSearchIndex();
+                                render();
+                                showStatus('✅ Bookmark updated! Syncing with other users...', 'success');
+                            }
+                            
+                            // After reload success: set status to ready and notify other users
+                            StatusIndicator.setStatus('ready');
+                            saveBtn.disabled = false;
+                            cancelBtn.disabled = false;
+                            saveBtn.textContent = 'Save';
+                            resumeSync();
+                            
+                            triggerAggressiveSync();
+                            
+                            // INSTANT cross-machine notification - other users will see change in 2s
+                            EventBus.notifyChange();
+                            console.log('📡 Notified other users of bookmark change');
+                        }).catch(function(err) {
+                            console.error('Reload error:', err);
+                            showStatus('⚠️ Bookmark saved but reload failed. Refresh (F5).', 'warning');
+                            saveBtn.disabled = false;
+                            cancelBtn.disabled = false;
+                            saveBtn.textContent = 'Save';
+                            resumeSync();
+                        });
+                    } else {
+                        showStatus('✅ Bookmark added! Syncing with other users...', 'success');
+                        hideAddBookmarkModal();
+                        
+                        EventBus.publish('data.bookmarks.changed', { 
+                            action: 'add',
+                            categoryId,
+                            source: 'local'
+                        });
+                        
+                        // INSTANT reload για να πάρουμε το real ID από backend
+                        RequestBalancer.wrap(() => {
+                            return new Promise((resolve, reject) => {
+                                google.script.run
+                                    .withSuccessHandler(resolve)
+                                    .withFailureHandler(reject)
+                                    .getBookmarks();
+                            });
+                        }, 2).then(function(data) {
+                            if (data && data.categories) {
+                                bookmarksData = data;
+                                localLastModified = data.lastModified;
+                                VirtualActor.setState('bookmarks_data', data);
+                                categoryIndex = data.categories.map(cat => ({
+                                    id: cat.id,
+                                    name: cat.name,
+                                    count: (cat.bookmarks || []).length
+                                }));
+                                data.categories.forEach(cat => loadedCategories.add(cat.id));
+                                buildSearchIndex();
+                                render();
+                            }
+                            
+                            // After reload: set status to ready, trigger aggressive sync and notify
+                            StatusIndicator.setStatus('ready');
+                            saveBtn.disabled = false;
+                            cancelBtn.disabled = false;
+                            saveBtn.textContent = 'Save';
+                            resumeSync();
+                            triggerAggressiveSync();
+                            EventBus.notifyChange();
+                            console.log('📡 Notified other users of bookmark addition');
+                        }).catch(function(err) {
+                            console.error('Reload after add error:', err);
+                            saveBtn.disabled = false;
+                            cancelBtn.disabled = false;
+                            saveBtn.textContent = 'Save';
+                            resumeSync();
+                        });
+                    }
+                };
+                
+                const onFailure = function(error) {
+                    clearTimeout(timeoutId);
+                    console.error('Save bookmark error:', error);
+                    if (retryCount < maxRetries) {
+                        saveBtn.textContent = 'Retrying...';
+                        const delay = Math.min(1000 * Math.pow(2, retryCount), 5000);
+                        setTimeout(function() {
+                            attemptSave(retryCount + 1);
+                        }, delay);
+                    } else {
+                        // All retries failed - rollback optimistic update
+                        if (optimisticApplied && rollbackData) {
+                            if (editingBookmark) {
+                                // Rollback edit: restore old values and move back if needed
+                                const currentCategory = bookmarksData.categories.find(c => c.id === rollbackData.newCategoryId);
+                                const originalCategory = bookmarksData.categories.find(c => c.id === rollbackData.oldCategoryId);
+                                
+                                if (currentCategory) {
+                                    const bookmark = currentCategory.bookmarks.find(b => b.id === rollbackData.bookmarkId);
+                                    if (bookmark) {
+                                        // Restore old values
+                                        bookmark.title = rollbackData.oldValues.title;
+                                        bookmark.url = rollbackData.oldValues.url;
+                                        bookmark.tags = rollbackData.oldValues.tags;
+                                        
+                                        // Move back to original category if changed
+                                        if (rollbackData.newCategoryId !== rollbackData.oldCategoryId && originalCategory) {
+                                            const bookmarkIndex = currentCategory.bookmarks.findIndex(b => b.id === rollbackData.bookmarkId);
+                                            if (bookmarkIndex > -1) {
+                                                currentCategory.bookmarks.splice(bookmarkIndex, 1);
+                                                if (!originalCategory.bookmarks) originalCategory.bookmarks = [];
+                                                originalCategory.bookmarks.push(bookmark);
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                const category = bookmarksData.categories.find(c => c.id === rollbackData.categoryId);
+                                if (category) {
+                                    const index = category.bookmarks.findIndex(b => b.id === rollbackData.tempId);
+                                    if (index > -1) {
+                                        category.bookmarks.splice(index, 1);
+                                    }
+                                }
+                            }
+                            VirtualActor.setState('bookmarks_data', bookmarksData);
+                            buildSearchIndex();
+                            render();
+                        }
+                        
+                        const errorMsg = error && error.message ? error.message : 'Unknown error';
+                        showStatus('❌ Bookmark save failed: ' + errorMsg + '. Changes rolled back. Try again.', 'error');
+                        saveBtn.disabled = false;
+                        cancelBtn.disabled = false;
+                        saveBtn.textContent = 'Save';
+                        resumeSync();
+                    }
+                };
+                
+                if (editingBookmark) {
+                    const updates = { title, url, info, tags };
+                    
+                    // Check if category changed (move bookmark)
+                    if (categoryId !== editingBookmark.categoryId) {
+                        updates.newCategoryId = categoryId;
+                    }
+                    
+                    RequestBalancer.wrap(() => {
+                        return new Promise((resolve, reject) => {
+                            google.script.run
+                                .withSuccessHandler(resolve)
+                                .withFailureHandler(reject)
+                                .updateBookmark(editingBookmark.categoryId, editingBookmark.bookmarkId, updates);
+                        });
+                    }, 2).then(onSuccess).catch(onFailure);
+                } else {
+                    const bookmark = { title, url, info, tags };
+                    RequestBalancer.wrap(() => {
+                        return new Promise((resolve, reject) => {
+                            google.script.run
+                                .withSuccessHandler(resolve)
+                                .withFailureHandler(reject)
+                                .addBookmark(categoryId, bookmark);
+                        });
+                    }, 2).then(onSuccess).catch(onFailure);
+                }
+            }
+            
+            attemptSave();
+        }
+
+        function editBookmark(categoryId, bookmarkId) {
+            const category = bookmarksData.categories.find(c => c.id === categoryId);
+            if (!category) {
+                console.error('Edit bookmark failed: Category not found');
+                showStatus('❌ Category not found. It may have been deleted. Refresh (F5).', 'error');
+                return;
+            }
+            
+            const bookmark = category.bookmarks.find(b => b.id === bookmarkId);
+            if (!bookmark) {
+                console.error('Edit bookmark failed: Bookmark not found');
+                showStatus('❌ Bookmark not found. It may have been deleted by another user. Refresh (F5).', 'error');
+                return;
+            }
+            
+            editingBookmark = { categoryId, bookmarkId };
+            
+            document.getElementById('bookmarkModalTitle').textContent = 'Edit Bookmark';
+            populateCategorySelect();
+            document.getElementById('bookmarkCategory').value = categoryId;
+            document.getElementById('bookmarkTitle').value = bookmark.title;
+            document.getElementById('bookmarkUrl').value = bookmark.url;
+            document.getElementById('bookmarkInfo').value = bookmark.info || '';
+            document.getElementById('bookmarkTags').value = bookmark.tags ? bookmark.tags.join(', ') : '';
+            
+            document.getElementById('addBookmarkModal').classList.add('show');
+            document.getElementById('bookmarkTitle').focus();
+        }
+
+        async function deleteBookmark(categoryId, bookmarkId) {
+            try {
+                const confirmed = await showConfirm(
+                    'Delete Bookmark',
+                    'Are you sure you want to delete this bookmark?',
+                    'Delete',
+                    'Cancel'
+                );
+                if (!confirmed) return;
+
+                // CRITICAL: Pause sync during delete to prevent conflicts
+                pauseSync();
+                lastUserAction = Date.now(); // Track this action
+                
+                // Store bookmark data for potential rollback
+                const category = bookmarksData.categories.find(c => c.id === categoryId);
+                if (!category || !category.bookmarks) {
+                    resumeSync();
+                    return;
+                }
+                
+                const index = category.bookmarks.findIndex(b => b.id === bookmarkId);
+                if (index === -1) {
+                    resumeSync();
+                    return;
+                }
+                
+                const deletedBookmark = category.bookmarks[index];
+                
+                // Optimistic delete - update UI immediately
+                category.bookmarks.splice(index, 1);
+                VirtualActor.setState('bookmarks_data', bookmarksData);
+                buildSearchIndex();
+                render();
+                
+                // Then call backend
+                RequestBalancer.wrap(() => {
+                    return new Promise((resolve, reject) => {
+                        google.script.run
+                            .withSuccessHandler(resolve)
+                            .withFailureHandler(reject)
+                            .deleteBookmark(categoryId, bookmarkId);
+                    });
+                }, 2).then(function(result) {
+                    showStatus('✅ Bookmark deleted! Syncing with other users...', 'success');
+                    localLastModified = result.lastModified;
+                    
+                    // Publish delete event
+                    EventBus.publish('data.bookmarks.changed', {
+                        action: 'delete',
+                        categoryId,
+                        bookmarkId,
+                        source: 'local'
+                    });
+                    
+                    // INSTANT reload to sync with backend (NO deleteState - causes race condition)
+                    RequestBalancer.wrap(() => {
+                        return new Promise((resolve, reject) => {
+                            google.script.run
+                                .withSuccessHandler(resolve)
+                                .withFailureHandler(reject)
+                                .getBookmarks();
+                        });
+                    }, 2).then(function(data) {
+                        if (data && data.categories) {
+                            bookmarksData = data;
+                            localLastModified = data.lastModified;
+                            VirtualActor.setState('bookmarks_data', data);
+                            categoryIndex = data.categories.map(cat => ({
+                                id: cat.id,
+                                name: cat.name,
+                                count: (cat.bookmarks || []).length
+                            }));
+                            data.categories.forEach(cat => loadedCategories.add(cat.id));
+                            buildSearchIndex();
+                            render();
+                        }
+                        
+                        // After reload: set status to ready, trigger aggressive sync and notify
+                        StatusIndicator.setStatus('ready');
+                        resumeSync();
+                        triggerAggressiveSync();
+                        EventBus.notifyChange();
+                        console.log('📡 Notified other users of bookmark deletion');
+                    }).catch(function(err) {
+                        console.error('Reload after delete error:', err);
+                        resumeSync();
+                    });
+                }).catch(function(error) {
+                    // Rollback on failure
+                    category.bookmarks.splice(index, 0, deletedBookmark);
+                    VirtualActor.setState('bookmarks_data', bookmarksData);
+                    buildSearchIndex();
+                    render();
+                    
+                    const errorMsg = error && error.message ? error.message : 'Unknown error';
+                    showStatus('❌ Delete failed: ' + errorMsg + '. Bookmark restored. Try again or refresh (F5).', 'error');
+                    
+                    // Resume sync even on error
+                    resumeSync();
+                });
+            } catch (error) {
+                console.error('Delete bookmark error:', error);
+                showStatus('❌ Delete error: ' + error.message + '. Try refresh (F5) and retry.', 'error');
+            }
+        }
+
+        // ========== ADD CATEGORY ==========
+        function showAddCategoryModal() {
+            document.getElementById('addCategoryModal').classList.add('show');
+            document.getElementById('categoryName').focus();
+        }
+
+        function hideAddCategoryModal() {
+            document.getElementById('addCategoryModal').classList.remove('show');
+            document.getElementById('categoryName').value = '';
+        }
+
+        function showConfirm(title, message, okText = 'OK', cancelText = 'Cancel') {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('confirmModal');
+                if (!modal) {
+                    console.error('Confirmation modal not found');
+                    resolve(false);
+                    return;
+                }
+                
+                document.getElementById('confirmTitle').textContent = title;
+                document.getElementById('confirmMessage').textContent = message;
+                document.getElementById('confirmOkBtn').textContent = okText;
+                document.getElementById('confirmCancelBtn').textContent = cancelText;
+                modal.classList.add('show');
+                confirmCallback = resolve;
+            });
+        }
+
+        function hideConfirmModal() {
+            document.getElementById('confirmModal').classList.remove('show');
+            confirmCallback = null;
+        }
+
+        function saveCategory() {
+            const name = document.getElementById('categoryName').value.trim();
+
+            if (!name) {
+                showStatus('✏️ Please enter a category name (at least 1 character).', 'error');
+                return;
+            }
+
+            lastUserAction = Date.now(); // Track this action
+            pauseSync();
+
+            // Disable ALL buttons
+            const saveBtn = document.getElementById('saveCategoryBtn');
+            const cancelBtn = document.getElementById('cancelCategoryBtn');
+            saveBtn.disabled = true;
+            cancelBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+
+            // OPTIMISTIC UPDATE: Προσθέτω το category αμέσως στο UI
+            const tempCategoryId = 'temp_cat_' + Date.now();
+            const newCategory = {
+                id: tempCategoryId,
+                name: name,
+                bookmarks: []
+            };
+            bookmarksData.categories.push(newCategory);
+            VirtualActor.setState('bookmarks_data', bookmarksData);
+            buildSearchIndex();
+            render();
+            hideAddCategoryModal();
+
+            // Simplified retry with exponential backoff
+            function attemptSave(retryCount = 0) {
+                const maxRetries = 1;
+                
+                // Timeout protection
+                const timeoutId = setTimeout(() => {
+                    console.error('Add category timeout after 8 seconds');
+                    showStatus('⏱️ Timeout (>8 sec) - Auto-retrying... Don\'t close the window.', 'warning');
+                    if (retryCount < maxRetries) {
+                        attemptSave(retryCount + 1);
+                    } else {
+                        // Final rollback
+                        const index = bookmarksData.categories.findIndex(c => c.id === tempCategoryId);
+                        if (index > -1) {
+                            bookmarksData.categories.splice(index, 1);
+                        }
+                        VirtualActor.setState('bookmarks_data', bookmarksData);
+                        buildSearchIndex();
+                        render();
+                        saveBtn.disabled = false;
+                        cancelBtn.disabled = false;
+                        saveBtn.textContent = 'Save';
+                        resumeSync();
+                    }
+                }, 15000);
+                
+                RequestBalancer.wrap(() => {
+                    return new Promise((resolve, reject) => {
+                        google.script.run
+                            .withSuccessHandler(resolve)
+                            .withFailureHandler(reject)
+                            .addCategory(name);
+                    });
+                }, 2).then(function(result) {
+                    clearTimeout(timeoutId);
+                    showStatus('🆕 Category "' + name + '" created! Syncing with other users...', 'success');
+                    localLastModified = result.lastModified;
+                    
+                    // Publish category change event
+                    EventBus.publish('data.bookmarks.changed', {
+                        action: 'category.add',
+                        categoryName: name,
+                        source: 'local'
+                    });
+                    
+                    // INSTANT reload to get real category ID (NO deleteState - causes race condition)
+                    RequestBalancer.wrap(() => {
+                        return new Promise((resolve, reject) => {
+                            google.script.run
+                                .withSuccessHandler(resolve)
+                                .withFailureHandler(reject)
+                                .getBookmarks();
+                        });
+                    }, 2).then(function(data) {
+                        if (data && data.categories) {
+                            bookmarksData = data;
+                            localLastModified = data.lastModified;
+                            VirtualActor.setState('bookmarks_data', data);
+                            categoryIndex = data.categories.map(cat => ({
+                                id: cat.id,
+                                name: cat.name,
+                                count: (cat.bookmarks || []).length
+                            }));
+                            data.categories.forEach(cat => loadedCategories.add(cat.id));
+                            buildSearchIndex();
+                            render();
+                        }
+                        
+                        // After reload: set status to ready, resume sync, trigger aggressive sync and notify
+                        StatusIndicator.setStatus('ready');
+                        saveBtn.disabled = false;
+                        cancelBtn.disabled = false;
+                        saveBtn.textContent = 'Save';
+                        resumeSync();
+                        triggerAggressiveSync();
+                        EventBus.notifyChange();
+                        console.log('📡 Notified other users of new category');
+                    }).catch(function(err) {
+                        console.error('Reload after category add error:', err);
+                        saveBtn.disabled = false;
+                        cancelBtn.disabled = false;
+                        saveBtn.textContent = 'Save';
+                        resumeSync();
+                    });
+                }).catch(function(error) {
+                    clearTimeout(timeoutId);
+                    console.error('Add category error:', error);
+                    if (retryCount < maxRetries) {
+                        saveBtn.textContent = 'Retrying...';
+                        const delay = Math.min(1000 * Math.pow(2, retryCount), 5000);
+                        setTimeout(function() {
+                            attemptSave(retryCount + 1);
+                        }, delay);
+                    } else {
+                        // ROLLBACK: Αφαιρώ το temp category αν απέτυχε
+                        const index = bookmarksData.categories.findIndex(c => c.id === tempCategoryId);
+                        if (index > -1) {
+                            bookmarksData.categories.splice(index, 1);
+                        }
+                        VirtualActor.setState('bookmarks_data', bookmarksData);
+                        buildSearchIndex();
+                        render();
+                        
+                        const errorMsg = error && error.message ? error.message : 'Unknown error';
+                        showStatus('❌ Category creation failed: ' + errorMsg + '. Category removed. Try again.', 'error');
+                        saveBtn.disabled = false;
+                        cancelBtn.disabled = false;
+                        saveBtn.textContent = 'Save';
+                        resumeSync();
+                    }
+                });
+            }
+            
+            attemptSave();
+        }
+
+        function editCategory(categoryId) {
+            const category = bookmarksData.categories.find(c => c.id === categoryId);
+            if (!category) {
+                console.error('Edit category failed: Category not found');
+                showStatus('❌ Category not found. It may have been deleted. Refresh (F5).', 'error');
+                return;
+            }
+            
+            document.getElementById('editCategoryId').value = categoryId;
+            document.getElementById('editCategoryName').value = category.name;
+            document.getElementById('editCategoryModal').classList.add('show');
+            
+            setTimeout(() => {
+                document.getElementById('editCategoryName').focus();
+                document.getElementById('editCategoryName').select();
+            }, 100);
+        }
+
+        function hideEditCategoryModal() {
+            document.getElementById('editCategoryModal').classList.remove('show');
+            document.getElementById('editCategoryId').value = '';
+            document.getElementById('editCategoryName').value = '';
+        }
+
+        function saveEditCategory() {
+            const categoryId = document.getElementById('editCategoryId').value;
+            const newName = document.getElementById('editCategoryName').value.trim();
+
+            if (!newName) {
+                showStatus('✏️ Please enter a category name (at least 1 character).', 'error');
+                return;
+            }
+
+            const category = bookmarksData.categories.find(c => c.id === categoryId);
+            if (!category) {
+                showStatus('❌ Category not found. May have been deleted by another user. Refresh (F5).', 'error');
+                return;
+            }
+
+            // Αν το όνομα δεν άλλαξε, κλείνω το modal
+            if (category.name === newName) {
+                hideEditCategoryModal();
+                return;
+            }
+
+            // Pause sync during save
+            pauseSync();
+
+            // Disable buttons
+            const saveBtn = document.getElementById('saveEditCategoryBtn');
+            const cancelBtn = document.getElementById('cancelEditCategoryBtn');
+            saveBtn.disabled = true;
+            cancelBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+
+            // ΟΧΙ OPTIMISTIC UPDATE για edit (όπως τα bookmarks)
+            // Περιμένω response από backend πρώτα
+
+            // Timeout για να μην κολλήσει forever
+            const timeoutId = setTimeout(() => {
+                console.error('Update category timeout after 10 seconds');
+                showStatus('⏱️ Backend timed out (>30 sec). Try again or check your connection.', 'error');
+                saveBtn.disabled = false;
+                cancelBtn.disabled = false;
+                saveBtn.textContent = 'Save';
+                resumeSync();
+            }, 30000); // 30 seconds timeout
+
+            RequestBalancer.wrap(() => {
+                return new Promise((resolve, reject) => {
+                    google.script.run
+                        .withSuccessHandler(resolve)
+                        .withFailureHandler(reject)
+                        .updateCategory(categoryId, newName);
+                });
+            }, 2).then(function(result) {
+                clearTimeout(timeoutId);
+                showStatus('✅ Category renamed to "' + newName + '"! Syncing with other users...', 'success');
+                localLastModified = result.lastModified;
+                
+                // Publish category change event
+                EventBus.publish('data.bookmarks.changed', {
+                    action: 'category.update',
+                    categoryId,
+                    categoryName: newName,
+                    source: 'local'
+                });
+                
+                // INSTANT reload to sync with backend (NO deleteState - causes race condition)
+                RequestBalancer.wrap(() => {
+                    return new Promise((resolve, reject) => {
+                        google.script.run
+                            .withSuccessHandler(resolve)
+                            .withFailureHandler(reject)
+                            .getBookmarks();
+                    });
+                }, 2).then(function(data) {
+                    if (data && data.categories) {
+                        bookmarksData = data;
+                        localLastModified = data.lastModified;
+                        VirtualActor.setState('bookmarks_data', data);
+                        categoryIndex = data.categories.map(cat => ({
+                            id: cat.id,
+                            name: cat.name,
+                            count: (cat.bookmarks || []).length
+                        }));
+                        data.categories.forEach(cat => loadedCategories.add(cat.id));
+                        buildSearchIndex();
+                        render();
+                    }
+                    
+                    // After reload: set status to ready, trigger aggressive sync and notify
+                    StatusIndicator.setStatus('ready');
+                    saveBtn.disabled = false;
+                    cancelBtn.disabled = false;
+                    saveBtn.textContent = 'Save';
+                    hideEditCategoryModal();
+                    resumeSync();
+                    triggerAggressiveSync();
+                    EventBus.notifyChange();
+                    console.log('📡 Notified other users of category update');
+                }).catch(function(err) {
+                    console.error('Reload after category update error:', err);
+                    saveBtn.disabled = false;
+                    cancelBtn.disabled = false;
+                    saveBtn.textContent = 'Save';
+                    hideEditCategoryModal();
+                    resumeSync();
+                });
+            }).catch(function(error) {
+                clearTimeout(timeoutId);
+                console.error('Update category error:', error);
+                
+                const errorMsg = error && error.message ? error.message : 'Unknown error';
+                showStatus('❌ Category update failed: ' + errorMsg + '. Try again or refresh (F5).', 'error');
+                saveBtn.disabled = false;
+                cancelBtn.disabled = false;
+                saveBtn.textContent = 'Save';
+                resumeSync();
+            });
+        }
+
+        async function deleteCategory(categoryId) {
+            try {
+                const category = bookmarksData.categories.find(c => c.id === categoryId);
+                if (!category) {
+                    console.error('Delete category failed: Category not found');
+                    showStatus('❌ Category not found. It may have been deleted already. Refresh (F5).', 'error');
+                    return;
+                }
+                
+                const bookmarkCount = category.bookmarks ? category.bookmarks.length : 0;
+                const message = bookmarkCount > 0 
+                    ? `Are you sure you want to delete "${category.name}" and its ${bookmarkCount} bookmark(s)?`
+                    : `Are you sure you want to delete "${category.name}"?`;
+                
+                const confirmed = await showConfirm(
+                    'Delete Category',
+                    message,
+                    'Delete',
+                    'Cancel'
+                );
+                if (!confirmed) return;
+
+                lastUserAction = Date.now(); // Track this action
+                
+                // OPTIMISTIC DELETE: Αφαιρώ το category αμέσως από το UI
+                const categoryIndex = bookmarksData.categories.findIndex(c => c.id === categoryId);
+                const deletedCategory = bookmarksData.categories[categoryIndex];
+                bookmarksData.categories.splice(categoryIndex, 1);
+                VirtualActor.setState('bookmarks_data', bookmarksData);
+                buildSearchIndex();
+                render();
+
+                // Timeout protection
+                const timeoutId = setTimeout(() => {
+                    showStatus('⏱️ Delete timeout - Backend not responding. Changes rolled back. Try again.', 'error');
+                    bookmarksData.categories.splice(categoryIndex, 0, deletedCategory);
+                    VirtualActor.setState('bookmarks_data', bookmarksData);
+                    buildSearchIndex();
+                    render();
+                }, 8000);
+
+                RequestBalancer.wrap(() => {
+                    return new Promise((resolve, reject) => {
+                        google.script.run
+                            .withSuccessHandler(resolve)
+                            .withFailureHandler(reject)
+                            .deleteCategory(categoryId);
+                    });
+                }, 2).then(function(result) {
+                    clearTimeout(timeoutId);
+                    showStatus('✅ Category deleted! Syncing with other users...', 'success');
+                    localLastModified = result.lastModified;
+                    
+                    // Publish category delete event
+                    EventBus.publish('data.bookmarks.changed', {
+                        action: 'category.delete',
+                        categoryId,
+                        source: 'local'
+                    });
+                    
+                    // INSTANT reload to sync with backend (NO deleteState - causes race condition)
+                    RequestBalancer.wrap(() => {
+                        return new Promise((resolve, reject) => {
+                            google.script.run
+                                .withSuccessHandler(resolve)
+                                .withFailureHandler(reject)
+                                .getBookmarks();
+                        });
+                    }, 2).then(function(data) {
+                        if (data && data.categories) {
+                            bookmarksData = data;
+                            localLastModified = data.lastModified;
+                            VirtualActor.setState('bookmarks_data', data);
+                            categoryIndex = data.categories.map(cat => ({
+                                id: cat.id,
+                                name: cat.name,
+                                count: (cat.bookmarks || []).length
+                            }));
+                            data.categories.forEach(cat => loadedCategories.add(cat.id));
+                            buildSearchIndex();
+                            render();
+                        }
+                        
+                        // After reload: set status to ready, trigger aggressive sync and notify
+                        StatusIndicator.setStatus('ready');
+                        triggerAggressiveSync();
+                        EventBus.notifyChange();
+                        console.log('📡 Notified other users of category deletion');
+                    }).catch(function(err) {
+                        console.error('Reload after category delete error:', err);
+                    });
+                }).catch(function(error) {
+                    clearTimeout(timeoutId);
+                    console.error('Delete category error:', error);
+                    // ROLLBACK: Επαναφέρω το category αν απέτυχε
+                    bookmarksData.categories.splice(categoryIndex, 0, deletedCategory);
+                    VirtualActor.setState('bookmarks_data', bookmarksData);
+                    buildSearchIndex();
+                    render();
+                    
+                    const errorMsg = error && error.message ? error.message : 'Unknown error';
+                    showStatus('❌ Category delete failed: ' + errorMsg + '. Category restored. Try again or refresh (F5).', 'error');
+                });
+            } catch (error) {
+                console.error('Delete category error:', error);
+                showStatus('❌ Delete category error: ' + error.message + '. Please refresh (F5) and try again.', 'error');
+            }
+        }
+
+        // ========== OPEN ALL BOOKMARKS ==========
+        function openCategoryBookmarks(categoryId) {
+            const category = bookmarksData.categories.find(c => c.id === categoryId);
+            if (!category || !category.bookmarks || category.bookmarks.length === 0) {
+                showStatus('💭 This category is empty. Add bookmarks first.', 'info');
+                return;
+            }
+            
+            const bookmarks = category.bookmarks;
+            
+            bookmarks.forEach(bookmark => {
+                const a = document.createElement('a');
+                a.href = bookmark.url;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            });
+            
+            showStatus(`Opening ${bookmarks.length} bookmarks from ${category.name}`, 'success');
+        }
+
+        // ========== UTILITIES ==========
+        function showStatus(message, type = 'info') {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.style.color = type === 'success' ? 'var(--success)' : 
+                                type === 'error' ? 'var(--error)' : 'var(--text)';
+            status.classList.add('show');
+
+            // Ultra-short display for instant operations (✓), longer for others
+            const isInstant = message.startsWith('✓') || message.startsWith('✅');
+            const duration = type === 'error' ? 4000 : 
+                           isInstant ? 800 : // Super fast for instant feedback
+                           message.includes('Synced') ? 1500 : 2000;
+            
+            setTimeout(() => {
+                status.classList.remove('show');
+            }, duration);
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // ========== DEBUG UTILITIES ==========
+        window.SROBY_DEBUG = {
+            getEventBusStats: function() {
+                return EventBus.getStats();
+            },
+            getRequestBalancerStats: function() {
+                return {
+                    queueSize: RequestBalancer.queue.length,
+                    inFlight: RequestBalancer.inFlight,
+                    circuitOpen: RequestBalancer.circuitBreakerOpen,
+                    failureCount: RequestBalancer.failureCount,
+                    requestDelay: RequestBalancer.requestDelay
+                };
+            },
+            getActorStats: function() {
+                return VirtualActor.getStats();
+            },
+            getPartitionStats: function() {
+                return PartitionRouter.getStats();
+            },
+            getFullSystemStats: function() {
+                return {
+                    actor: VirtualActor.getStats(),
+                    partitions: PartitionRouter.getStats(),
+                    eventBus: EventBus.getStats(),
+                    requestBalancer: this.getRequestBalancerStats(),
+                    performance: {
+                        bookmarksCount: bookmarksData.categories.reduce((sum, cat) => sum + (cat.bookmarks || []).length, 0),
+                        categoriesCount: bookmarksData.categories.length,
+                        searchIndexSize: searchIndex ? searchIndex.bookmarks.length : 0,
+                        cacheSize: searchCache.size
+                    }
+                };
+            },
+            activateActor: function() {
+                VirtualActor.activate();
+                return 'Actor activated';
+            },
+            deactivateActor: function() {
+                VirtualActor.deactivate();
+                return 'Actor deactivated';
+            },
+            clearActorState: function() {
+                VirtualActor.localState.clear();
+                VirtualActor.saveLocalState();
+                return 'Actor state cleared';
+            },
+            replayFailedEvents: function() {
+                EventBus.replayDeadLetters();
+                return 'Dead letter queue replayed';
+            },
+            showDeadLetters: function() {
+                return EventBus.deadLetterQueue;
+            },
+            clearEventQueue: function() {
+                EventBus.eventQueue = [];
+                EventBus.persistEvents();
+                return 'Event queue cleared';
+            }
+        };
+        
+        // ========== LAZY LOADING ==========
+        function expandCategory(categoryId) {
+            const category = bookmarksData.categories.find(c => c.id === categoryId);
+            if (!category) {
+                console.warn('Expand category failed: Category not found');
+                showStatus('⚠️ Category not found. Refreshing...', 'warning');
+                loadBookmarks(true);
+                return;
+            }
+            
+            // Re-render to show all bookmarks
+            render();
+        }
+
+        // ========== INITIALIZE ==========
+        // Initialize status indicator first
+        StatusIndicator.init();
+        
+        // Load bookmarks
+        loadBookmarks(true);
+    </script>
+</body>
+</html>
